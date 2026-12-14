@@ -14,6 +14,7 @@ model DiagnosticTest {
   updatedAt   DateTime @updatedAt
 
   prescriptionTests PrescriptionTest[]
+  healthPlans       HealthPlanTest[]
 
   @@index([isActive])
   @@map("diagnostic_tests")

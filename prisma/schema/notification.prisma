@@ -30,6 +30,8 @@ enum NotificationType {
   PRESCRIPTION
   REVIEW
   DIAGNOSTIC
+  HEALTH_PLAN
+  MEDICINE
   SYSTEM
 }
 

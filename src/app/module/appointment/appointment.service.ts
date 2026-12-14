@@ -14,7 +14,7 @@ import { AvailabilityService } from "../availability/availability.service";
 import { PaymentService } from "../payment/payment.service";
 import { IBookAppointmentPayload } from "./appointment.interface";
 import { sendAppointmentCancelledEmail, sendAppointmentConfirmationEmail } from "./appointment.notifications";
-import { onAppointmentBooked, onAppointmentCancelled, onBookingFailed, onQueueAdvanced, onUnpaidAppointmentsReleased, onVisitStatusChanged } from "../notification/notification.events";
+import { onAppointmentBooked, onAppointmentCancelled, onBookingFailed, onMarkedNoShow, onQueueAdvanced, onUnpaidAppointmentsReleased, onVisitStatusChanged } from "../notification/notification.events";
 import { QueueService } from "../queue/queue.service";
 
 /** Looks up patient, doctor and the requested session, and rejects a second booking in the same session. */
@@ -237,9 +237,17 @@ const changeAppointmentStatus = async (appointmentId: string, appointmentStatus:
     const updated = await prisma.$transaction(async (tx) => {
         // Cancelling frees the serial so the next booking in that session can take it
         // (the token code keeps the original serial for the record).
+        const now = new Date();
         return tx.appointment.update({
             where: { id: appointmentId },
-            data: { status: appointmentStatus, ...(isCancelling ? { tokenNumber: null } : {}) },
+            data: {
+                status: appointmentStatus,
+                ...(isCancelling ? { tokenNumber: null } : {}),
+                // Real visit times, for "running late" estimates and wait statistics. A patient
+                // marked absent who turns up after all is simply started: the mark is cleared.
+                ...(appointmentStatus === AppointmentStatus.INPROGRESS ? { startedAt: now, noShowAt: null } : {}),
+                ...(appointmentStatus === AppointmentStatus.COMPLETED ? { completedAt: now, startedAt: appointmentData.startedAt ?? now } : {}),
+            },
         });
     });
 
@@ -549,7 +557,44 @@ const notifyOnBookingFailure = <A extends [IBookAppointmentPayload, IRequestUser
         }
     };
 
+/**
+ * PATCH /appointments/:id/no-show — the doctor called this serial and the patient wasn't there
+ * (or undoes that). The visit stays SCHEDULED, so the doctor can still start it if they turn up;
+ * meanwhile the queue skips them and the patients behind move up.
+ */
+const setNoShow = async (appointmentId: string, noShow: boolean, user: IRequestUser) => {
+    const appointment = await prisma.appointment.findUnique({
+        where: { id: appointmentId },
+        include: { doctor: { select: { email: true } } },
+    });
+    if (!appointment) throw new AppError(status.NOT_FOUND, "Appointment not found");
+
+    if (user?.role === Role.DOCTOR && user.email !== appointment.doctor.email) {
+        throw new AppError(status.FORBIDDEN, "This is not your appointment");
+    }
+    if (appointment.status !== AppointmentStatus.SCHEDULED) {
+        throw new AppError(status.BAD_REQUEST, "Only a waiting patient can be marked absent.");
+    }
+    if (noShow && appointment.sessionStart > new Date()) {
+        throw new AppError(status.BAD_REQUEST, "This session hasn't started yet.");
+    }
+    if (noShow === Boolean(appointment.noShowAt)) return appointment;
+
+    const updated = await prisma.appointment.update({
+        where: { id: appointmentId },
+        data: { noShowAt: noShow ? new Date() : null },
+    });
+
+    QueueService.notifyQueueChanged(appointment.doctorId);
+    if (noShow) {
+        await onMarkedNoShow(appointmentId);
+        await onQueueAdvanced(appointment.doctorId, appointment.sessionStart);
+    }
+    return updated;
+};
+
 export const AppointmentService = {
+    setNoShow,
     bookAppointment: notifyOnBookingFailure(bookAppointment),
     getMyAppointments,
     changeAppointmentStatus,

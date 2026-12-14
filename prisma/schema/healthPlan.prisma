@@ -1,0 +1,67 @@
+// Checkup bundles: lab tests (and usually a consultation) at one price. Admins manage them;
+// patients request one and the clinic contacts them to schedule it.
+model HealthPlan {
+  id                   String   @id @default(uuid(7))
+  name                 String   @unique
+  // One line shown on the card, e.g. "Sugar, kidney and eye checks for diabetes".
+  summary              String
+  description          String?  @db.Text
+  // Who it's for, e.g. "Adults with diabetes or pre-diabetes".
+  audience             String?
+  price                Float
+  includesConsultation Boolean  @default(true)
+  // Extra benefits as short bullet points.
+  features             String[]
+  isActive             Boolean  @default(true)
+  sortOrder            Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  tests    HealthPlanTest[]
+  requests HealthPlanRequest[]
+
+  @@index([isActive])
+  @@map("health_plans")
+}
+
+model HealthPlanTest {
+  planId String
+  plan   HealthPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  testId String
+  test   DiagnosticTest @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@id([planId, testId])
+  @@index([testId])
+  @@map("health_plan_tests")
+}
+
+enum PlanRequestStatus {
+  NEW
+  CONTACTED
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+model HealthPlanRequest {
+  id            String            @id @default(uuid(7))
+  planId        String
+  plan          HealthPlan        @relation(fields: [planId], references: [id], onDelete: Cascade)
+  patientId     String
+  patient       Patient           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  // Price when requested, so later price changes don't affect it.
+  price         Float
+  phone         String
+  // Clinic-local date the patient would like, YYYY-MM-DD.
+  preferredDate String?
+  note          String?
+  status        PlanRequestStatus @default(NEW)
+  // Shown to the patient, e.g. "Booked for 20 Dec, 9 AM. Come fasting."
+  adminNote     String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([patientId])
+  @@index([status])
+  @@map("health_plan_requests")
+}

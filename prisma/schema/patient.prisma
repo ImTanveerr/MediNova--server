@@ -21,6 +21,8 @@ model Patient {
   reviews            Review[]
   patientHealthData  PatientHealthData?
   diagnosticPayments DiagnosticPayment[]
+  healthPlanRequests HealthPlanRequest[]
+  medicineOrders     MedicineOrder[]
 
   @@index([email], name: "idx_patient_email")
   @@index([isDeleted], name: "idx_patient_isDeleted")

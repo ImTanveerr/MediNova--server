@@ -17,9 +17,9 @@ const websiteFromEnv = () => {
 };
 
 export const clinicInfo = {
-    name: process.env.CLINIC_NAME || "Queueless",
+    name: process.env.CLINIC_NAME || "MediNova",
     tagline: "Healthcare & Diagnostic Services",
-    email: process.env.CLINIC_EMAIL || "support@queueless.app",
+    email: process.env.CLINIC_EMAIL || "support@medinova.app",
     phone: process.env.CLINIC_PHONE || null,
     address: process.env.CLINIC_ADDRESS || null,
     website: websiteFromEnv(),
