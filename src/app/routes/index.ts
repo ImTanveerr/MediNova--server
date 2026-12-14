@@ -4,6 +4,10 @@ import { AppointmentRoutes } from "../module/appointment/appointment.route";
 import { AuthRoutes } from "../module/auth/auth.route";
 import { AvailabilityRoutes } from "../module/availability/availability.route";
 import { DiagnosticRoutes } from "../module/diagnostic/diagnostic.route";
+import { HealthPlanRoutes } from "../module/healthPlan/healthPlan.route";
+import { MedicineRoutes } from "../module/medicine/medicine.route";
+import { PushRoutes } from "../module/push/push.route";
+import { ReportRoutes } from "../module/report/report.route";
 import { QueueRoutes } from "../module/queue/queue.route";
 import { DoctorRoutes } from "../module/doctor/doctor.route";
 import { NotificationRoutes } from "../module/notification/notification.route";
@@ -27,7 +31,11 @@ router.use("/availability", AvailabilityRoutes)
 router.use("/appointments", AppointmentRoutes)
 router.use("/prescriptions", PrescriptionRoutes)
 router.use("/diagnostics", DiagnosticRoutes)
-router.use("/queue", QueueRoutes)
+router.use("/queue", QueueRoutes);
+router.use("/push", PushRoutes);
+router.use("/health-plans", HealthPlanRoutes);
+router.use("/medicines", MedicineRoutes);
+router.use("/reports", ReportRoutes);
 router.use("/reviews", ReviewRoutes)
 router.use("/stats", StatsRoutes)
 router.use("/payments", PaymentRoutes)

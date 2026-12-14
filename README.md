@@ -1,6 +1,6 @@
-# Queueless — PH Healthcare Management System
+# MediNova — PH Healthcare Management System
 
-A clinic management system for booking doctors by **serial number** instead of fixed time slots. Patients book a doctor's session and get a token (e.g. serial #4). They pay online or at the clinic, and they receive digital prescriptions and invoices. Doctors run a live patient queue. Admins manage doctors, schedules, payments and patients.
+A hospital management system. Patients book a specialist's session and get a token (e.g. serial #4) instead of a fixed time slot, pay online or at the hospital, and receive digital prescriptions and invoices. They can also pay for lab tests, request health checkup plans and order medicine for delivery. Doctors run a live patient queue. Admins manage doctors, departments, schedules, the lab and pharmacy catalogs, payments and patients, and see reports.
 
 The project has two apps that run side by side:
 
@@ -49,6 +49,9 @@ The project has two apps that run side by side:
 - **Notifications.** In-app notifications plus reminders, e.g. "your serial is coming up" and "your session starts soon".
 - **Health records.** Patients keep their health profile and upload medical reports (PDF or image). Their doctors and admins can view them.
 - **Dashboards and stats** for each role.
+- **Reports.** Admin report for a date range: bookings, no-show rate, real waiting and consultation times, revenue by month and source, busiest weekdays and per-doctor figures, plus CSV exports of appointments and payments.
+- **Health plans.** Admin-managed checkup bundles built from diagnostic tests. Patients request a plan; admins move the request through contacted → scheduled → completed (or cancelled). The plan price is saved on the request.
+- **Medicine orders.** A pharmacy price list and cash-on-delivery orders. Prescription-only items need one of the patient's own prescriptions. Prices are saved on the order; admins move it through confirmed → out for delivery → delivered, or cancel with a reason.
 
 ---
 
@@ -176,7 +179,7 @@ The server refuses to start if any **required** variable is missing.
 | --- | :---: | --- |
 | `NODE_ENV` | ✔ | `development` |
 | `PORT` | ✔ | `5000` |
-| `DATABASE_URL` | ✔ | `postgresql://user:password@localhost:5432/queueless` (add `?sslmode=require` for hosted databases) |
+| `DATABASE_URL` | ✔ | `postgresql://user:password@localhost:5432/medinova` (add `?sslmode=require` for hosted databases) |
 | `BETTER_AUTH_SECRET` | ✔ | Long random string, e.g. `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | ✔ | `http://localhost:5000` (the backend's own URL) |
 | `FRONTEND_URL` | ✔ | `http://localhost:3000`. Used for CORS, email links and redirects. |
@@ -190,7 +193,7 @@ The server refuses to start if any **required** variable is missing.
 | `EMAIL_SENDER_SMTP_PORT` | ✔ | `465` (SSL) |
 | `EMAIL_SENDER_SMTP_USER` | ✔ | The mailbox address |
 | `EMAIL_SENDER_SMTP_PASS` | ✔ | Gmail **App password**, not your normal password |
-| `EMAIL_SENDER_SMTP_FROM` | ✔ | Sender shown to users, e.g. `Queueless <you@gmail.com>` |
+| `EMAIL_SENDER_SMTP_FROM` | ✔ | Sender shown to users, e.g. `MediNova <you@gmail.com>` |
 | `GOOGLE_CLIENT_ID` | ✔ | From Google Cloud Console → Credentials → OAuth client |
 | `GOOGLE_CLIENT_SECRET` | ✔ | 〃 |
 | `GOOGLE_CALLBACK_URL` | ✔ | `http://localhost:5000/api/auth/callback/google`. Also add it as an authorised redirect URI in Google Cloud. |
@@ -201,14 +204,15 @@ The server refuses to start if any **required** variable is missing.
 | `STRIPE_WEBHOOK_SECRET` | ✔ | `whsec_...` from `stripe listen` (local) or the Stripe dashboard (deployed) |
 | `SUPER_ADMIN_EMAIL` | ✔ | Email of the super admin created on first start |
 | `SUPER_ADMIN_PASSWORD` | ✔ | Their password. Use a strong one. |
-| `CLINIC_NAME` |  | Name on PDFs and emails. Default `Queueless`. |
-| `CLINIC_EMAIL` |  | Contact email on PDFs and emails. Default `support@queueless.app`. |
+| `CLINIC_NAME` |  | Name on PDFs and emails. Default `MediNova`. |
+| `CLINIC_EMAIL` |  | Contact email on PDFs and emails. Default `support@medinova.app`. |
 | `CLINIC_PHONE` |  | Printed on PDFs when set |
 | `CLINIC_ADDRESS` |  | Printed on PDFs when set |
 | `CLINIC_WEBSITE` |  | Printed on PDFs. Defaults to `FRONTEND_URL`'s host, and is hidden for `localhost`. |
 | `SMS_PROVIDER` |  | Text messages for reminders and queue alerts: `off` (default), `log` (print them to the console instead of sending) or `twilio` |
 | `SMS_CHANNEL` |  | `sms` (default) or `whatsapp` |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` |  | Needed for `SMS_PROVIDER=twilio`. `TWILIO_FROM` is the sending number in `+E.164` form (for WhatsApp, the WhatsApp-enabled sender, without `whatsapp:`). WhatsApp messages outside a 24-hour customer window need Twilio-approved templates. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` |  | Free browser push notifications. Generate a pair once with `npx web-push generate-vapid-keys`; without them push is off. `VAPID_SUBJECT` (optional) is a `mailto:` contact, defaulting to the address in `SMTP_FROM` |
 
 ### Frontend `.env.local`
 
@@ -320,11 +324,15 @@ All endpoints are under `http://localhost:5000/api/v1`. A Postman collection is 
 | `/patients` | Patient profile, health data, medical reports, admin patient management |
 | `/specialties` | Specialties |
 | `/availability` | Doctors' weekly sessions |
-| `/appointments` | Booking, queue, status changes, cancellation |
+| `/appointments` | Booking, queue, status changes, cancellation, marking a called patient absent (`PATCH /appointments/:id/no-show`) |
 | `/prescriptions` | Create, edit, list and open prescription PDFs |
 | `/queue` | Public live queue of a doctor for today (`GET /queue/:doctorId`) and its Server-Sent Events stream (`/queue/:doctorId/stream`). Serial numbers only. |
+| `/push` | Browser push: the public VAPID key (`GET /push/public-key`) and turning push on or off for the logged-in user's browser (`POST /push/subscribe`, `POST /push/unsubscribe`) |
 | `/diagnostics` | Test catalog (admin CRUD; doctors and patients read), patients' tests and Stripe checkout, admin test orders |
 | `/payments` | Checkout, invoices, admin payment actions |
+| `/reports` | Admin report (`GET /reports?from&to`) and CSV exports (`/reports/export/appointments`, `/reports/export/payments`) |
+| `/health-plans` | Public list of active plans; patients' requests (`POST /:id/request`, `GET /my-requests`, cancel); admin plan CRUD and request handling |
+| `/medicines` | Public price list; patients' orders (`POST /orders`, `GET /my-orders`, cancel); admin catalog CRUD and order handling |
 | `/reviews` | Doctor reviews |
 | `/notifications` | In-app notifications |
 | `/stats` | Dashboard statistics |
@@ -343,7 +351,7 @@ These run inside the API process (node-cron):
 | Schedule | Job |
 | --- | --- |
 | Every 25 min | Cancel unpaid appointments: pay-now checkouts abandoned for 30+ minutes, and any unpaid appointment whose time has passed |
-| Every 5 min | Send serial reminders to patients (in the app, and by text when `SMS_PROVIDER` is set) and "session starts soon" reminders to doctors |
+| Every 5 min | Send serial reminders to patients (in the app, by browser push when VAPID keys are set, and by text when `SMS_PROVIDER` is set) and "session starts soon" reminders to doctors |
 | Daily 03:30 | Delete read notifications older than 90 days |
 
 ---

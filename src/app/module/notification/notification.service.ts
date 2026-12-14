@@ -1,5 +1,6 @@
 import status from "http-status";
 import { isTextingEnabled, sendText } from "../../utils/sms";
+import { isPushEnabled, sendPushToUsers } from "../../utils/webPush";
 import { NotificationLevel, NotificationType, Role, UserStatus } from "../../../generated/prisma/enums";
 import AppError from "../../errorHelpers/AppError";
 import { IRequestUser } from "../../interfaces/requestUser.interface";
@@ -36,23 +37,30 @@ const notify = async (input: INotificationInput | INotificationInput[]) => {
             return stored;
         });
         const texts = rows.filter((row) => row.sms && isTextingEnabled());
-        if (!texts.length) {
+        if (!texts.length && !isPushEnabled()) {
             const result = await prisma.notification.createMany({ data, skipDuplicates: true });
             return result.count;
         }
 
-        // Find out which rows were really inserted (duplicates are skipped) before texting.
+        // Find out which rows were really inserted (duplicates are skipped) before texting or
+        // pushing, so a repeated reminder never reaches the phone twice.
         const created = await prisma.notification.createManyAndReturn({
             data,
             skipDuplicates: true,
-            select: { dedupeKey: true },
+            select: { id: true, userId: true, title: true, message: true, link: true, dedupeKey: true },
         });
         const createdKeys = new Set(created.map((row) => row.dedupeKey));
-        await Promise.allSettled(
-            texts
+        await Promise.allSettled([
+            ...texts
                 .filter((row) => !row.dedupeKey || createdKeys.has(row.dedupeKey))
                 .map((row) => sendText(row.sms!.to, row.sms!.text)),
-        );
+            sendPushToUsers(
+                created.map((row) => ({
+                    userId: row.userId,
+                    message: { title: row.title, body: row.message, url: row.link ?? undefined, tag: row.dedupeKey ?? row.id },
+                })),
+            ),
+        ]);
         return created.length;
     } catch (error) {
         console.error("Couldn't store notification(s):", (error as Error).message);

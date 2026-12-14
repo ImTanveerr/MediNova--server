@@ -42,6 +42,16 @@ const changeAppointmentStatus = catchAsync(async (req: Request, res: Response) =
     });
 });
 
+const setNoShow = catchAsync(async (req: Request, res: Response) => {
+    const result = await AppointmentService.setNoShow(String(req.params.id), Boolean(req.body.noShow), req.user);
+    sendResponse(res, {
+        success: true,
+        httpStatusCode: status.OK,
+        message: req.body.noShow ? "Marked as not present" : "No-show mark removed",
+        data: result,
+    });
+});
+
 const getMySingleAppointment = catchAsync(async (req: Request, res: Response) => {
     const appointmentId = req.params.id;
     const user = req.user;
@@ -91,6 +101,7 @@ const initiatePayment = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const AppointmentController = {
+    setNoShow,
     bookAppointment,
     getMyAppointments,
     changeAppointmentStatus,

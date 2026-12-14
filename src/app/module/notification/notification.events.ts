@@ -341,6 +341,26 @@ export const onVisitStatusChanged = (appointmentId: string, newStatus: Appointme
         );
     });
 
+/** The doctor called the patient's serial and they weren't there. */
+export const onMarkedNoShow = (appointmentId: string) =>
+    safely("marked no-show", async () => {
+        const a = await loadAppointment(appointmentId);
+        if (!a) return;
+        await NotificationService.notify({
+            userId: a.patient.userId,
+            type: NotificationType.VISIT,
+            level: NotificationLevel.WARNING,
+            title: `You missed your turn — ${serialLabel(a)}`,
+            message: `${dr(a.doctor.name)} called your serial but you weren't there. If you're on your way, tell the chamber when you arrive and the doctor will see you as soon as possible.`,
+            link: LINKS.patientAppointments,
+            dedupeKey: `no-show:${a.id}:${new Date().toISOString().slice(0, 13)}`,
+            sms: {
+                to: a.patient.contactNumber,
+                text: `You missed your turn (${serialLabel(a)}) with ${dr(a.doctor.name)}. If you're on your way, tell the chamber when you arrive.`,
+            },
+        });
+    });
+
 /** Patients with this many people (or fewer) ahead of them get one "almost your turn" alert. */
 const QUEUE_ALERT_AHEAD = 2;
 
@@ -351,7 +371,7 @@ const QUEUE_ALERT_AHEAD = 2;
 export const onQueueAdvanced = (doctorId: string, sessionStart: Date) =>
     safely("queue advanced", async () => {
         const waiting = await prisma.appointment.findMany({
-            where: { doctorId, sessionStart, status: AppointmentStatus.SCHEDULED, tokenNumber: { not: null } },
+            where: { doctorId, sessionStart, status: AppointmentStatus.SCHEDULED, tokenNumber: { not: null }, noShowAt: null },
             orderBy: { tokenNumber: "asc" },
             take: QUEUE_ALERT_AHEAD + 1,
             select: {
@@ -440,6 +460,7 @@ export const sendDueReminders = async () => {
             status: AppointmentStatus.SCHEDULED,
             expectedTime: { gt: new Date(now), lte: endOfToday },
             tokenNumber: { not: null },
+            noShowAt: null,
         },
         select: {
             id: true,

@@ -13,6 +13,13 @@ model Appointment {
     // When this patient is expected: sessionStart + (serial - 1) * slot length.
     expectedTime DateTime
 
+    // Real visit times, set when the doctor starts and completes the visit (for delays and stats).
+    startedAt   DateTime?
+    completedAt DateTime?
+    // The doctor called this serial and the patient wasn't there. The appointment stays SCHEDULED
+    // so the doctor can still see them if they turn up; the queue skips them meanwhile.
+    noShowAt    DateTime?
+
     // Serial within the session (1, 2, 3 ...). Cleared when the appointment is cancelled so the
     // slot can be booked again; tokenCode keeps the original serial for the record.
     tokenNumber Int?

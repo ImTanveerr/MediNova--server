@@ -40,7 +40,7 @@ export const toE164 = (raw: string | null | undefined): string | null => {
 };
 
 /** Messages carry the clinic's name so they're recognisable out of context. */
-const withBrand = (text: string) => `${process.env.CLINIC_NAME || "Queueless"}: ${text}`;
+const withBrand = (text: string) => `${process.env.CLINIC_NAME || "MediNova"}: ${text}`;
 
 const sendViaTwilio = async (to: string, body: string) => {
     const sid = process.env.TWILIO_ACCOUNT_SID;

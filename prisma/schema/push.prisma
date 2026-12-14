@@ -1,0 +1,15 @@
+// Browser push subscriptions (Web Push). One row per browser/device a user turned alerts on in.
+model PushSubscription {
+  id        String   @id @default(uuid(7))
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // The push service URL identifies the browser; it's unique per subscription.
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}

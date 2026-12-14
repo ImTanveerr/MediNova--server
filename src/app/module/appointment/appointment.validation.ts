@@ -7,6 +7,11 @@ const bookAppointmentZodSchema = z.object({
     startTime: z.string().regex(TIME_PATTERN, "Start time must be HH:mm"),
 });
 
+const noShowZodSchema = z.object({
+    noShow: z.boolean({ error: "noShow must be true or false" }),
+});
+
 export const AppointmentValidation = {
     bookAppointmentZodSchema,
+    noShowZodSchema,
 };

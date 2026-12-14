@@ -17,6 +17,7 @@ model User {
   doctor             Doctor?
   admin              Admin?
   notifications      Notification[]
+  pushSubscriptions  PushSubscription[]
 
   @@unique([email])
   @@map("user")

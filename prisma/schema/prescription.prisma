@@ -19,6 +19,7 @@ model Prescription {
   medicines         PrescriptionMedicine[]
   tests             PrescriptionTest[]
   diagnosticPayment DiagnosticPayment?
+  medicineOrders    MedicineOrder[]
 
   @@index([appointmentId])
   @@index([patientId])
