@@ -1,9 +1,9 @@
 import status from "http-status";
-import { AppointmentStatus, PaymentStatus, Role } from "../../../generated/prisma/enums";
+import { AdmissionStatus, AppointmentStatus, BedStatus, DiagnosticTestStatus, MedicineOrderStatus, PaymentStatus, Role, WaitlistStatus } from "../../../generated/prisma/enums";
 import AppError from "../../errors/AppError";
 import { IRequestUser } from "../../interfaces/requestUser.interface";
 import { prisma } from "../../lib/prisma";
-import { APP_TIME_ZONE, dateKeyToDbDate, localDateKey } from "../../utils/clinicTime";
+import { addDaysToKey, APP_TIME_ZONE, clinicDateTime, dateKeyToDbDate, localDateKey } from "../../utils/clinicTime";
 
 /*
  * Dashboard stats. Every query for a role runs in parallel (Promise.all) — the database is
@@ -68,6 +68,11 @@ const getDashboardStatsData = async (user: IRequestUser) => {
             return getDoctorStatsData(user);
         case Role.PATIENT:
             return getPatientStatsData(user);
+        case Role.RECEPTIONIST:
+        case Role.NURSE:
+        case Role.LAB_TECHNICIAN:
+        case Role.PHARMACIST:
+            return getStaffStatsData(user.role);
         default:
             throw new AppError(status.BAD_REQUEST, "Invalid user role");
     }
@@ -243,4 +248,53 @@ const getPatientStatsData = async (user: IRequestUser) => {
 
 export const StatsService = {
     getDashboardStatsData,
+};
+
+/** Each staff role's dashboard shows only the numbers for its own work. */
+const getStaffStatsData = async (role: Role) => {
+    const todayKey = localDateKey(new Date());
+    const today = { gte: clinicDateTime(todayKey, "00:00"), lt: clinicDateTime(addDaysToKey(todayKey, 1), "00:00") };
+    const beds = async () => {
+        const rows = await prisma.bed.groupBy({ by: ["status"], where: { isActive: true, ward: { isActive: true } }, _count: { _all: true } });
+        const count = (s: BedStatus) => rows.find((r) => r.status === s)?._count._all ?? 0;
+        return { bedsAvailable: count(BedStatus.AVAILABLE), bedsOccupied: count(BedStatus.OCCUPIED), bedsCleaning: count(BedStatus.CLEANING) };
+    };
+
+    switch (role) {
+        case Role.RECEPTIONIST: {
+            const [visitsToday, unpaidToday, waiting, admitted] = await Promise.all([
+                prisma.appointment.count({ where: { sessionStart: today, status: { not: AppointmentStatus.CANCELED } } }),
+                prisma.appointment.count({ where: { sessionStart: today, status: AppointmentStatus.SCHEDULED, paymentStatus: PaymentStatus.UNPAID } }),
+                prisma.waitlistEntry.count({ where: { status: WaitlistStatus.WAITING, sessionStart: { gt: new Date() } } }),
+                prisma.admission.count({ where: { status: AdmissionStatus.ADMITTED } }),
+            ]);
+            return { role, visitsToday, unpaidToday, waiting, admitted, ...(await beds()) };
+        }
+        case Role.NURSE: {
+            const [admitted, admittedToday] = await Promise.all([
+                prisma.admission.count({ where: { status: AdmissionStatus.ADMITTED } }),
+                prisma.admission.count({ where: { admittedAt: today } }),
+            ]);
+            return { role, admitted, admittedToday, ...(await beds()) };
+        }
+        case Role.LAB_TECHNICIAN: {
+            const [awaitingSample, inProgress, readyToday] = await Promise.all([
+                prisma.prescriptionTest.count({ where: { status: DiagnosticTestStatus.ORDERED } }),
+                prisma.prescriptionTest.count({ where: { status: DiagnosticTestStatus.SAMPLE_COLLECTED } }),
+                prisma.prescriptionTest.count({ where: { status: DiagnosticTestStatus.REPORT_READY, reportReadyAt: today } }),
+            ]);
+            return { role, awaitingSample, inProgress, readyToday };
+        }
+        case Role.PHARMACIST: {
+            const [pending, confirmed, outForDelivery, deliveredToday] = await Promise.all([
+                prisma.medicineOrder.count({ where: { status: MedicineOrderStatus.PENDING } }),
+                prisma.medicineOrder.count({ where: { status: MedicineOrderStatus.CONFIRMED } }),
+                prisma.medicineOrder.count({ where: { status: MedicineOrderStatus.OUT_FOR_DELIVERY } }),
+                prisma.medicineOrder.count({ where: { status: MedicineOrderStatus.DELIVERED, deliveredAt: today } }),
+            ]);
+            return { role, pending, confirmed, outForDelivery, deliveredToday };
+        }
+        default:
+            throw new AppError(status.BAD_REQUEST, "Invalid user role");
+    }
 };

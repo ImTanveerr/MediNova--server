@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { FollowUpService } from "./prescription.followup.service";
 import httpStatus from 'http-status';
 import { catchAsync } from '../../shared/catchAsync';
 import { sendResponse } from '../../shared/sendResponse';
@@ -14,6 +15,11 @@ const givePrescription = catchAsync(async (req: Request, res: Response) => {
         message: 'Prescription created successfully',
         data: result,
     });
+});
+
+const myFollowUps = catchAsync(async (req: Request, res: Response) => {
+    const result = await FollowUpService.myFollowUps(req.user);
+    sendResponse(res, { success: true, httpStatusCode: httpStatus.OK, message: "Your follow-up visits", data: result });
 });
 
 const myPrescriptions = catchAsync(async (req: Request, res: Response) => {
@@ -77,6 +83,7 @@ export const PrescriptionController = {
     getPrescriptionViewUrl,
     givePrescription,
     myPrescriptions,
+    myFollowUps,
     getAllPrescriptions,
     updatePrescription,
     deletePrescription

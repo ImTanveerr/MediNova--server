@@ -1,4 +1,6 @@
 import express from 'express';
+import { PHARMACY } from "../../utils/roles";
+import { audit } from "../../middleware/audit";
 import { Role } from '../../../generated/prisma/enums';
 import { checkAuth } from '../../middleware/checkAuth';
 import { validateRequest } from '../../middleware/validateRequest';
@@ -13,6 +15,9 @@ router.get(
     PrescriptionController.getAllPrescriptions
 );
 
+// Follow-up visits the doctor asked for that the patient hasn't booked yet.
+router.get('/my-follow-ups', checkAuth(Role.PATIENT), PrescriptionController.myFollowUps);
+
 router.get(
     '/my-prescriptions',
     checkAuth(Role.PATIENT, Role.DOCTOR),
@@ -22,27 +27,27 @@ router.get(
 // Short-lived link to view the prescription PDF stored on Cloudinary.
 router.get(
     '/:id/pdf',
-    checkAuth(Role.PATIENT, Role.DOCTOR, Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.PATIENT, Role.DOCTOR, ...PHARMACY),
     PrescriptionController.getPrescriptionViewUrl
 )
 
 router.post(
     '/',
-    checkAuth(Role.DOCTOR),
+    checkAuth(Role.DOCTOR), audit("prescription.create", "prescription"),
     validateRequest(PrescriptionValidation.createPrescriptionZodSchema),
     PrescriptionController.givePrescription
 )
 
 router.patch(
     '/:id',
-    checkAuth(Role.DOCTOR),
+    checkAuth(Role.DOCTOR), audit("prescription.update", "prescription"),
     validateRequest(PrescriptionValidation.updatePrescriptionZodSchema),
     PrescriptionController.updatePrescription
 )
 
 router.delete(
     '/:id',
-    checkAuth(Role.DOCTOR),
+    checkAuth(Role.DOCTOR), audit("prescription.delete", "prescription"),
     PrescriptionController.deletePrescription
 )
 

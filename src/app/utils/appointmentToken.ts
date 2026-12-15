@@ -40,6 +40,11 @@ export const freeSerials = (session: ISessionWindow, takenSerials: Iterable<numb
  * Returns null when the session is full.
  */
 export const assignSerial = async (tx: Prisma.TransactionClient, doctorId: string, session: ISessionWindow) => {
+    // One booking at a time per session: without this, patients booking at the same moment all
+    // read the same free serial, and most of them hit the unique rule. The lock ends with the
+    // transaction, so it never outlives the booking.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`medinova:serial:${doctorId}:${session.sessionStart.toISOString()}`}))::text AS locked`;
+
     const taken = await tx.appointment.findMany({
         where: { doctorId, sessionStart: session.sessionStart, tokenNumber: { not: null } },
         select: { tokenNumber: true },

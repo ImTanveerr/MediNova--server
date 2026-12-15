@@ -1,4 +1,5 @@
 import status from "http-status";
+import { announceSerialFreed } from "../../lib/serialEvents";
 import { AppointmentStatus, Role } from "../../../generated/prisma/enums";
 import { stripe } from "../../config/stripe.config";
 import AppError from "../../errors/AppError";
@@ -109,6 +110,10 @@ const changeAppointmentStatus = async (appointmentId: string, appointmentStatus:
     // Live queue: refresh open waiting-room screens now, and alert patients near the front.
     QueueService.notifyQueueChanged(appointmentData.doctorId);
     await onQueueAdvanced(appointmentData.doctorId, appointmentData.sessionStart);
+    // A cancelled upcoming visit frees its serial for the first patient on the waitlist.
+    if (isCancelling && appointmentData.sessionStart > new Date()) {
+        await announceSerialFreed(appointmentData.doctorId, appointmentData.sessionStart);
+    }
 
     return updated;
 }
