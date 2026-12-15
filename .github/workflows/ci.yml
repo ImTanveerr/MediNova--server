@@ -1,5 +1,6 @@
-# Runs on every push and pull request: type-check, lint, unit tests and a production build.
-# Unit tests use mocks, so no database, Stripe or email account is needed here.
+# Runs on every push and pull request: type-check, lint, unit tests, integration tests and a
+# production build. Unit tests use mocks; integration tests start their own throwaway PostgreSQL,
+# so no real database, Stripe or email account is needed here.
 name: CI
 
 on:
@@ -29,4 +30,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm test:integration
       - run: pnpm build

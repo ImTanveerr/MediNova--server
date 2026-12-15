@@ -1,0 +1,50 @@
+{
+  "about": "Shared by the website and the API (an identical copy lives in each project). Each project's tests check that its own form rules accept and refuse exactly these samples. If a rule changes, change it on both sides and update this file in both projects. A sample {\"repeat\": \"ab\", \"times\": 3} means \"ababab\".",
+  "rules": {
+    "password": {
+      "used_by": "sign-up, reset and change password, new doctor/admin/staff accounts",
+      "accept": ["Abcdefg1", "Medinova2026", { "repeat": "Aa1", "times": 42 }],
+      "reject": ["Abcdef1", "abcdefg1", "ABCDEFG1", "Abcdefgh", { "repeat": "Aa1", "times": 43 }]
+    },
+    "accountName": {
+      "used_by": "new doctor, new admin/staff account",
+      "accept": ["Karim", { "repeat": "a", "times": 30 }],
+      "reject": ["Kari", { "repeat": "a", "times": 31 }]
+    },
+    "editAdminName": {
+      "used_by": "editing an admin/staff account",
+      "accept": ["K", { "repeat": "a", "times": 30 }],
+      "reject": ["", { "repeat": "a", "times": 31 }]
+    },
+    "accountContact": {
+      "used_by": "doctor and admin/staff contact number (when given)",
+      "accept": ["01712345678", "+8801712345678"],
+      "reject": ["0171234567", "+88017123456789"]
+    },
+    "doctorAddress": {
+      "used_by": "doctor address (when given)",
+      "accept": ["Dhaka 1207", { "repeat": "a", "times": 100 }],
+      "reject": ["Dhaka", { "repeat": "a", "times": 101 }]
+    },
+    "doctorDetail": {
+      "used_by": "doctor qualification, current workplace and designation",
+      "accept": ["MB", { "repeat": "a", "times": 50 }],
+      "reject": ["M", { "repeat": "a", "times": 51 }]
+    },
+    "profileName": {
+      "used_by": "edit my profile: name",
+      "accept": ["Al", { "repeat": "a", "times": 100 }],
+      "reject": ["A", { "repeat": "a", "times": 101 }]
+    },
+    "profilePhone": {
+      "used_by": "edit my profile: phone (empty clears it)",
+      "accept": ["", "01712345678", "+880 1712-345678"],
+      "reject": ["12345", "phone number", "+"]
+    },
+    "profileAddress": {
+      "used_by": "edit my profile: address",
+      "accept": ["", { "repeat": "a", "times": 200 }],
+      "reject": [{ "repeat": "a", "times": 201 }]
+    }
+  }
+}
