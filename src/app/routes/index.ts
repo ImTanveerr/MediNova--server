@@ -1,5 +1,9 @@
 import { Router } from "express";
 import { AdminRoutes } from "../modules/admin/admin.route";
+import { AuditRoutes } from "../modules/audit/audit.route";
+import { LeaveRoutes } from "../modules/leave/leave.route";
+import { WaitlistRoutes } from "../modules/waitlist/waitlist.route";
+import { AdmissionRoutes, WardRoutes } from "../modules/ward/ward.route";
 import { AppointmentRoutes } from "../modules/appointment/appointment.route";
 import { AuthRoutes } from "../modules/auth/auth.route";
 import { AvailabilityRoutes } from "../modules/availability/availability.route";
@@ -44,6 +48,11 @@ router.use("/reviews", ReviewRoutes)
 router.use("/stats", StatsRoutes)
 router.use("/payments", PaymentRoutes)
 router.use("/notifications", NotificationRoutes)
+router.use("/audit-logs", AuditRoutes)
+router.use("/leaves", LeaveRoutes)
+router.use("/waitlist", WaitlistRoutes)
+router.use("/wards", WardRoutes)
+router.use("/admissions", AdmissionRoutes)
 
 
 export const IndexRoutes = router;

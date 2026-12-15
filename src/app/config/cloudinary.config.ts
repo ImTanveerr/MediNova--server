@@ -31,7 +31,7 @@ export const cloudinaryWithRetry = <T>(fn: () => Promise<T>, label: string) =>
  */
 export const uploadPdfToCloudinary = async (
     buffer: Buffer,
-    folder: "invoices" | "prescriptions",
+    folder: "invoices" | "prescriptions" | "discharge-summaries",
     name: string,
 ): Promise<UploadApiResponse> => {
     const safeName = name.toLowerCase().replace(/[^a-z0-9-]/g, "-");

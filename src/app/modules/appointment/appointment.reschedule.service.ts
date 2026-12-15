@@ -1,4 +1,6 @@
 import status from "http-status";
+import { announceSerialFreed } from "../../lib/serialEvents";
+import { isSessionOnLeave } from "../leave/leave.utils";
 import { AppointmentStatus } from "../../../generated/prisma/enums";
 import AppError from "../../errors/AppError";
 import { IRequestUser } from "../../interfaces/requestUser.interface";
@@ -21,7 +23,9 @@ const rescheduleAppointment = async (appointmentId: string, payload: IReschedule
     const appointment = await prisma.appointment.findFirst({ where: { id: appointmentId, patientId: patient.id } });
     if (!appointment) throw new AppError(status.NOT_FOUND, "Appointment not found");
 
-    const blocked = rescheduleBlockReason(appointment);
+    // When the doctor is away that day, moving is free: no limit, no cut-off, not counted.
+    const onLeave = await isSessionOnLeave(appointment.doctorId, appointment.sessionStart);
+    const blocked = rescheduleBlockReason(appointment, new Date(), onLeave);
     if (blocked) throw new AppError(status.BAD_REQUEST, blocked);
 
     const session = await AvailabilityService.resolveBookableSession(appointment.doctorId, payload.date, payload.startTime);
@@ -51,7 +55,7 @@ const rescheduleAppointment = async (appointmentId: string, payload: IReschedule
             if (!serial) throw new AppError(status.CONFLICT, "That session is fully booked. Please pick another one.");
             return tx.appointment.update({
                 where: { id: appointment.id },
-                data: { ...serial, rescheduleCount: { increment: 1 }, noShowAt: null },
+                data: { ...serial, ...(onLeave ? {} : { rescheduleCount: { increment: 1 } }), noShowAt: null },
             });
         }),
     );
@@ -60,6 +64,7 @@ const rescheduleAppointment = async (appointmentId: string, payload: IReschedule
     // Patients behind the freed serial in the old session move up.
     await onQueueAdvanced(appointment.doctorId, oldSessionStart);
     await onAppointmentRescheduled(updated.id, oldSessionStart);
+    await announceSerialFreed(appointment.doctorId, oldSessionStart);
     await sendAppointmentConfirmationEmail(updated.id);
     return updated;
 };

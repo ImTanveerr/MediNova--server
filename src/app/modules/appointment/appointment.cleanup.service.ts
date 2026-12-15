@@ -1,4 +1,5 @@
 import { AppointmentStatus, PaymentStatus } from "../../../generated/prisma/enums";
+import { announceSerialFreed } from "../../lib/serialEvents";
 import { stripe } from "../../config/stripe.config";
 import { prisma } from "../../lib/prisma";
 import { onUnpaidAppointmentsReleased } from "../notification/notification.events";
@@ -94,6 +95,15 @@ const cancelUnpaidAppointments = async () => {
     });
 
     await onUnpaidAppointmentsReleased(appointmentToCancel, payNowIds);
+
+    // Released serials in sessions that haven't started yet go to the waitlist.
+    const released = new Map<string, { doctorId: string; sessionStart: Date }>();
+    for (const a of unpaidAppointments) {
+        if (appointmentToCancel.includes(a.id) && a.sessionStart > new Date()) {
+            released.set(`${a.doctorId}|${a.sessionStart.getTime()}`, { doctorId: a.doctorId, sessionStart: a.sessionStart });
+        }
+    }
+    for (const { doctorId, sessionStart } of released.values()) await announceSerialFreed(doctorId, sessionStart);
 }
 
 export const AppointmentCleanupService = { cancelUnpaidAppointments };

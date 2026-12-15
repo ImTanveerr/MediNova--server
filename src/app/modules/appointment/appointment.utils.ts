@@ -24,8 +24,11 @@ export const RESCHEDULE_CUTOFF_MINUTES = 60;
 export const rescheduleBlockReason = (
     appointment: { status: AppointmentStatus; noShowAt: Date | null; rescheduleCount: number; expectedTime: Date },
     now = new Date(),
+    /** The doctor is on leave that day: moving is always allowed and doesn't count. */
+    doctorOnLeave = false,
 ): string | null => {
     if (appointment.status !== AppointmentStatus.SCHEDULED) return "Only upcoming visits can be moved.";
+    if (doctorOnLeave) return null;
     if (appointment.noShowAt) return "This visit was marked as missed. Please book a new one.";
     if (appointment.rescheduleCount >= MAX_RESCHEDULES) {
         return `This visit was already moved ${MAX_RESCHEDULES} times. Cancel it and book again instead.`;
