@@ -1,0 +1,30 @@
+// Patients waiting for a serial in a full session. When a serial frees up, the first one waiting
+// is booked into it automatically (pay at the clinic) and told.
+model WaitlistEntry {
+  id             String         @id @default(uuid(7))
+  patientId      String
+  patient        Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  familyMemberId String?
+  familyMember   FamilyMember?  @relation(fields: [familyMemberId], references: [id], onDelete: Cascade)
+  doctorId       String
+  doctor         Doctor         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  // The session, as the patient picked it: clinic date (YYYY-MM-DD) and start time (HH:mm).
+  sessionDate    String
+  startTime      String
+  sessionStart   DateTime
+  status         WaitlistStatus @default(WAITING)
+  appointmentId  String?        @unique
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([doctorId, sessionStart, status, createdAt])
+  @@index([patientId, status])
+  @@map("waitlist_entries")
+}
+
+enum WaitlistStatus {
+  WAITING
+  BOOKED
+  CANCELLED
+  EXPIRED
+}

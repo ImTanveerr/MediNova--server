@@ -1,0 +1,19 @@
+// A one-time key the website sends with "book", "pay", "record cash" and "place order", so a
+// double click or a retried request is done once: the repeat gets the first answer again.
+// Rows older than a day are deleted by the purge-idempotency-keys job.
+model IdempotencyKey {
+  id          String   @id @default(uuid(7))
+  userId      String
+  key         String
+  // "POST /api/v1/..." and a hash of the body: the same key can't be reused for another request.
+  route       String
+  requestHash String
+  // Empty while the first request is still running.
+  statusCode  Int?
+  response    Json?
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}

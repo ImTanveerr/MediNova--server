@@ -1,0 +1,72 @@
+// Inpatient care: wards, their beds, and patients admitted to a bed.
+model Ward {
+  id        String   @id @default(uuid(7))
+  name      String   @unique
+  floor     String?
+  // Bed charge per day, shown to staff (billing is handled at discharge, outside the app).
+  dailyRate Float    @default(0)
+  isActive  Boolean  @default(true)
+  beds      Bed[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("wards")
+}
+
+model Bed {
+  id         String      @id @default(uuid(7))
+  wardId     String
+  ward       Ward        @relation(fields: [wardId], references: [id], onDelete: Restrict)
+  label      String
+  status     BedStatus   @default(AVAILABLE)
+  isActive   Boolean     @default(true)
+  admissions Admission[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@unique([wardId, label])
+  @@index([status])
+  @@map("beds")
+}
+
+model Admission {
+  id               String          @id @default(uuid(7))
+  status           AdmissionStatus @default(ADMITTED)
+  reason           String
+  patientId        String
+  patient          Patient         @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  bedId            String
+  bed              Bed             @relation(fields: [bedId], references: [id], onDelete: Restrict)
+  // The doctor in charge of the stay.
+  doctorId         String
+  doctor           Doctor          @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  admittedAt       DateTime        @default(now())
+  admittedById     String?
+  dischargedAt     DateTime?
+  dischargedById   String?
+  // Discharge summary.
+  diagnosis        String?         @db.Text
+  treatmentSummary String?         @db.Text
+  dischargeAdvice  String?         @db.Text
+  followUpDate     DateTime?       @db.Date
+  summaryPdfUrl    String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@index([status])
+  @@index([patientId])
+  @@index([bedId, status])
+  @@map("admissions")
+}
+
+enum BedStatus {
+  AVAILABLE
+  OCCUPIED
+  CLEANING
+  MAINTENANCE
+}
+
+enum AdmissionStatus {
+  ADMITTED
+  DISCHARGED
+}

@@ -51,6 +51,8 @@ model DiagnosticPayment {
 
   @@index([patientId])
   @@index([status])
+  @@index([paidAt])
+  @@index([refundedAt])
   @@map("diagnostic_payments")
 }
 

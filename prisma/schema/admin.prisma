@@ -12,7 +12,6 @@ model Admin {
     userId String @unique
     user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-    @@index([email])
     @@index([isDeleted])
     @@map("admins")
 }

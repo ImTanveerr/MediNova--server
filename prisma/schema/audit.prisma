@@ -1,0 +1,21 @@
+// Audit log: who changed what, for staff actions (refunds, prescriptions, user blocks, ...).
+// Entries are only ever added: there is no update or delete endpoint. Not linked to User by a
+// foreign key, so entries stay even if the account is removed.
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actorRole  Role?
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ip         String?
+  requestId  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
