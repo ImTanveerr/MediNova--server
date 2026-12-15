@@ -1,4 +1,5 @@
 import status from "http-status";
+import { clearFailedLogins } from "./auth.lockout";
 import { UserStatus } from "../../../generated/prisma/enums";
 import AppError from "../../errors/AppError";
 import { auth } from "../../lib/auth";
@@ -180,4 +181,7 @@ export const resetPassword = async (email : string, otp : string, newPassword : 
             userId : isUserExist.id,
         }
     })
+
+    // A new password ends any sign-in lockout.
+    await clearFailedLogins(email);
 }

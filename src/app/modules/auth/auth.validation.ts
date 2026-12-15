@@ -1,7 +1,7 @@
 import z from "zod";
 
 /** Same rules as the website's password checklist (sign-up, reset and change password). */
-const strongPassword = z
+export const strongPassword = z
     .string("Password is required")
     .min(8, "Password must be at least 8 characters")
     .max(128, "Password must be at most 128 characters")
