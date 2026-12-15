@@ -1,4 +1,5 @@
 import status from "http-status";
+import { assertNotLocked, clearFailedLogins, recordFailedLogin } from "./auth.lockout";
 import { UserStatus } from "../../../generated/prisma/enums";
 import AppError from "../../errors/AppError";
 import { auth } from "../../lib/auth";
@@ -84,12 +85,22 @@ export const registerPatient = async (payload: IRegisterPatientPayload) => {
 export const loginUser = async (payload: ILoginUserPayload) => {
     const { email, password } = payload;
 
-    const data = await auth.api.signInEmail({
-        body: {
-            email,
-            password,
-        }
-    })
+    await assertNotLocked(email);
+
+    let data: Awaited<ReturnType<typeof auth.api.signInEmail>>;
+    try {
+        data = await auth.api.signInEmail({
+            body: {
+                email,
+                password,
+            }
+        })
+    } catch (error) {
+        // Only a wrong email/password counts towards the lockout (not "email not verified").
+        if ((error as { statusCode?: number }).statusCode === status.UNAUTHORIZED) await recordFailedLogin(email);
+        throw error;
+    }
+    await clearFailedLogins(email);
 
     if (data.user.status === UserStatus.BLOCKED) {
         throw new AppError(status.FORBIDDEN, "User is blocked");

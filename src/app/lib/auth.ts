@@ -25,6 +25,19 @@ export const auth = betterAuth({
         requireEmailVerification: true,
     },
 
+    // These Better Auth routes are only used through the app's own /api/v1/auth endpoints, which
+    // add validation, the sign-in lockout and patient profiles. Closing the direct routes stops
+    // anyone from going around those checks. (Google sign-in uses other routes and still works.)
+    disabledPaths: [
+        "/sign-in/email",
+        "/sign-up/email",
+        "/change-password",
+        "/change-email",
+        "/update-user",
+        "/delete-user",
+        "/email-otp/reset-password",
+    ],
+
     // Better Auth's own endpoints (/api/auth/*) can be called directly, bypassing the API's
     // limiter, so they get the same brute-force limits. The app's internal auth.api calls aren't limited.
     rateLimit: {

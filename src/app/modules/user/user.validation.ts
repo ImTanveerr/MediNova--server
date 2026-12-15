@@ -1,14 +1,16 @@
 import z from "zod";
+import { ADMIN_PROFILE_ROLES } from "../../utils/roles";
+import { strongPassword } from "../auth/auth.validation";
 import { Gender } from "../../../generated/prisma/enums";
 
 export const createDoctorZodSchema = z.object({
-    password: z.string("Password is required").min(6, "Password must be at least 6 characters").max(20, "Password must be at most 20 characters"),
+    password: strongPassword,
     doctor: z.object({
         name: z.string("Name is required and must be string").min(5, "Name must be at least 5 characters").max(30, "Name must be at most 30 characters"),
 
         email: z.email("Invalid email address"),
 
-        contactNumber: z.string("Contact number is required").min(11, "Contact number must be at least 11 characters").max(14, "Contact number must be at most 15 characters"),
+        contactNumber: z.string("Contact number is required").min(11, "Contact number must be at least 11 characters").max(14, "Contact number must be at most 14 characters"),
 
         address: z.string("Address is required").min(10, "Address must be at least 10 characters").max(100, "Address must be at most 100 characters").optional(),
 
@@ -31,14 +33,14 @@ export const createDoctorZodSchema = z.object({
 })
 
 export const createAdminZodSchema = z.object({
-    password: z.string("Password is required").min(6, "Password must be at least 6 characters").max(20, "Password must be at most 20 characters"),
+    password: strongPassword,
     admin: z.object({
         name: z.string("Name is required and must be string").min(5, "Name must be at least 5 characters").max(30, "Name must be at most 30 characters"),
         email: z.email("Invalid email address"),
-        contactNumber: z.string("Contact number is required").min(11, "Contact number must be at least 11 characters").max(14, "Contact number must be at most 15 characters").optional(),
+        contactNumber: z.string("Contact number is required").min(11, "Contact number must be at least 11 characters").max(14, "Contact number must be at most 14 characters").optional(),
         profilePhoto: z.url("Profile photo must be a valid URL").optional(),
     }),
-    role: z.enum(["ADMIN", "SUPER_ADMIN"], "Role must be either ADMIN or SUPER_ADMIN")
+    role: z.enum(ADMIN_PROFILE_ROLES, "Pick an admin or staff role")
 })
 
 /**
@@ -55,3 +57,6 @@ export const updateMyProfileZodSchema = z.object({
     address: z.string("Address must be text").trim().max(200, "Address must be at most 200 characters").optional(),
     removePhoto: z.boolean().optional(),
 })
+
+/** The site's language switch: which language this person's emails, texts and alerts use. */
+export const setLanguageZodSchema = z.object({ language: z.enum(["en", "bn"]) }).strict();
