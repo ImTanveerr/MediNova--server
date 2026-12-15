@@ -37,7 +37,13 @@ The project has two apps that run side by side:
 | **Patient** | Register (email + OTP, or Google), book appointments, pay online (Stripe) or at the clinic, track their serial, view prescriptions and invoices, see prescribed diagnostic tests with prices and pay for them online, see lab results, keep health records and medical reports, review doctors, add family members and book for them, reschedule upcoming visits. |
 | **Doctor** | Set weekly availability, see the live patient queue, write prescriptions (medicines with morning/noon/night dosing and before/after-meal timing, tests picked from the clinic's test catalog, advice, follow-up), read patients' health records and reports, reply to reviews. |
 | **Admin** | Manage doctors, admins, specialties, schedules, appointments, patients, prescriptions and reviews. Manage the diagnostic test catalog (names, prices, preparation, normal ranges), see test orders and enter results. Handle NGO requests. Monitor payments: Stripe sync, record cash, refund, resend invoice. |
-| **Super admin** | Top-level administrator with full access. One is created automatically on first start from `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD`. |
+| **Super admin** | Top-level administrator with full access, including the audit log. One is created automatically on first start from `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD`. |
+| **Receptionist** | Front desk: appointments, payments and cash (no refunds), patient look-up, waitlist, doctor leave, bed board and admissions. |
+| **Nurse** | Bed board, admissions (admit, move beds) and patient look-up. |
+| **Lab technician** | Lab orders: collect samples, upload reports, enter results. |
+| **Pharmacist** | Medicine orders and the medicine catalog (removing a medicine stays with admins). |
+
+Admins create staff accounts from **Admins management**; staff sign in with a temporary password and set their own. Staff use the admin dashboard but only see their own pages, and the API checks every route against the role (`src/app/utils/roles.ts`).
 
 ### Highlights
 
@@ -57,6 +63,13 @@ The project has two apps that run side by side:
 - **Lab results.** Tests can define parameters with units and normal ranges. The lab enters values; patients see them with out-of-range values flagged.
 - **Reviews.** Rating breakdown per doctor, and one public reply per review from the doctor.
 - **NGO requests.** A public form for partnership and sponsored-care requests; admins track them with a status and note.
+- **Doctor leave.** Doctors (or admins for them) block whole days. Those sessions stop taking bookings, booked patients are told and can move the visit for free, and anyone on the waitlist for those days is released.
+- **Waitlist.** When a session is full, patients can wait for it (up to 5 at a time). When a serial frees up (a cancellation, a move or a released unpaid booking), the first person waiting is booked automatically as pay-later and told in the app and by text.
+- **Follow-ups.** When a prescription sets a follow-up date, the patient sees it with a one-tap booking link, and gets a reminder two days before unless they've already booked.
+- **Wards and admissions.** Admins set up wards and beds; the front desk and nurses admit patients, move them between beds and see a live bed board. The doctor in charge (or an admin) discharges the patient, which produces a discharge summary PDF.
+- **Audit log.** Sensitive actions (refunds, cash, prescriptions, account and role changes, leave, admissions and more) are recorded with who did them and when. Only the super admin can read it.
+- **Sign-in protection.** Five wrong passwords lock an account for 15 minutes (a password reset unlocks it). Better Auth's own sign-in routes are closed so every login goes through these checks.
+- **Bangla.** People who choose Bangla on the site get their emails (`src/app/templates/bn/`), texts and in-app alerts in Bangla. The choice is saved on the account (`PATCH /users/me/language`). PDFs stay in English: PDFKit can't shape Bangla script correctly, and prescriptions and invoices are usually kept in English.
 - **Medicine orders.** A pharmacy price list and cash-on-delivery orders. Prescription-only items need one of the patient's own prescriptions. Prices are saved on the order; admins move it through confirmed → out for delivery → delivered, or cancel with a reason.
 
 ---
@@ -263,7 +276,8 @@ The server refuses to start if any **required** variable is missing.
 | `pnpm start` | Run the compiled build (`node dist/server.js`) |
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | Type-check without building |
-| `pnpm test` | Unit tests (Vitest): booking and queue rules, "only your own records" access checks, payment and refund rules, and upload checks. They use fake database/Stripe/Cloudinary and placeholder settings (`src/test/setup.ts`), never your `.env`. |
+| `pnpm test` | Unit tests (Vitest): booking and queue rules, "only your own records" access checks, payment and refund rules, and upload checks. They use fake database/Stripe/Cloudinary and placeholder settings (`src/test/setup.ts`), never your `.env`. It also checks the form rules against `contracts/validation-rules.json` (see below). |
+| `pnpm test:integration` | Integration tests on a real PostgreSQL: many patients booking the last serials at once, the waitlist when two serials free up together, two staff claiming one bed, a payment confirmed twice at once, and double-click protection. Each run starts its own throwaway database in a temporary folder (no Docker or separate PostgreSQL install needed), applies the migrations and deletes it afterwards. Your `.env` and real database are never used. |
 | `pnpm migrate` | `prisma migrate dev`: create and apply a migration after schema changes (development) |
 | `npx prisma migrate deploy` | Apply existing migrations (first setup, CI, production) |
 | `pnpm generate` | Regenerate the Prisma client |
@@ -324,6 +338,8 @@ src/
 
 Modules: `auth`, `user`, `admin`, `doctor`, `patient`, `specialty`, `availability`, `appointment`, `queue`, `prescription`, `diagnostic`, `healthPlan`, `medicine`, `payment`, `review`, `notification`, `push`, `report`, `stats`, `family`, `ngo`.
 
+Integration tests and their setup live in `src/test/integration/`; `contracts/` holds the form rules shared with the website; `.github/` holds the CI workflow and the Dependabot settings.
+
 Other docs live in `docs/`: the Postman collection (`docs/postman-collection.json`) and the original task brief (`docs/tasks/`).
 
 ### Frontend
@@ -372,14 +388,14 @@ All endpoints are under `http://localhost:5000/api/v1`. A Postman collection is 
 | Prefix | Purpose |
 | --- | --- |
 | `/auth` | Register, login, logout, refresh token, verify email, forgot/reset/change password, Google login |
-| `/users` | Create doctor or admin, update own profile |
+| `/users` | Create doctor, admin or staff account; update own profile; save language (`PATCH /users/me/language`) |
 | `/admins` | Admin accounts |
 | `/doctors` | Doctor directory and management |
 | `/patients` | Patient profile, health data, medical reports, admin patient management |
 | `/specialties` | Specialties |
 | `/availability` | Doctors' weekly sessions |
 | `/appointments` | Booking, queue, status changes, cancellation, marking a called patient absent (`PATCH /appointments/:id/no-show`), rescheduling (`PATCH /appointments/:id/reschedule`) |
-| `/prescriptions` | Create, edit, list and open prescription PDFs |
+| `/prescriptions` | Create, edit, list and open prescription PDFs; the patient's upcoming follow-ups (`/prescriptions/my-follow-ups`) |
 | `/queue` | Public live queue of a doctor for today (`GET /queue/:doctorId`) and its Server-Sent Events stream (`/queue/:doctorId/stream`). Serial numbers only. |
 | `/push` | Browser push: the public VAPID key (`GET /push/public-key`) and turning push on or off for the logged-in user's browser (`POST /push/subscribe`, `POST /push/unsubscribe`) |
 | `/diagnostics` | Test catalog (admin CRUD; doctors and patients read), patients' tests and Stripe checkout, admin test orders and results (`PUT /diagnostics/ordered-tests/:testId/results`) |
@@ -391,6 +407,11 @@ All endpoints are under `http://localhost:5000/api/v1`. A Postman collection is 
 | `/family` | The patient's family members (list, add, edit, remove) |
 | `/ngo` | Public request form (`POST /ngo/inquiries`); admin list and status updates |
 | `/notifications` | In-app notifications |
+| `/leaves` | Doctor leave: the doctor's own (`/leaves/my`), front-desk list and affected visits (`/leaves/conflicts`), admin add/remove |
+| `/waitlist` | Join a full session (`POST /waitlist`), the patient's entries (`/waitlist/my`), front-desk list |
+| `/wards` | Wards and beds (`/wards/board` for the live bed board) |
+| `/admissions` | Admit, move bed, discharge, the patient's stays (`/admissions/my`), the doctor's inpatients (`/admissions/my-inpatients`), discharge summary link |
+| `/audit-logs` | The audit log (super admin only) |
 | `/stats` | Dashboard statistics |
 
 Other endpoints:
@@ -409,6 +430,9 @@ These run inside the API process (node-cron, `src/app/jobs/`). Each run first ta
 | Every 25 min | Cancel unpaid appointments: pay-now checkouts abandoned for 30+ minutes, and any unpaid appointment whose time has passed |
 | Every 5 min | Send serial reminders to patients (in the app, by browser push when VAPID keys are set, and by text when `SMS_PROVIDER` is set) and "session starts soon" reminders to doctors |
 | Daily 03:30 | Delete read notifications older than 90 days |
+| Every 15 min | Close waitlist entries whose session has started |
+| Daily 09:00 | Follow-up reminders, two days before the follow-up date |
+| Daily 03:45 | Delete double-click protection keys older than a day |
 
 ## Health checks, logs and outside services
 
@@ -430,6 +454,10 @@ These run inside the API process (node-cron, `src/app/jobs/`). Each run first ta
 | Email (SMTP) | 10 s to connect, 30 s idle | 2, only if the mail server couldn't be reached (nothing was sent) |
 | SMS (Twilio) | 10 s | 2, only on connection errors or "too many requests" |
 | Browser push | 10 s | none (best effort) |
+
+**Double-click protection:** booking, starting a card payment, recording cash, paying for lab tests, placing a medicine order and requesting a health plan accept an `Idempotency-Key` header (16-100 letters, digits, `-` or `_`). The website sends one per submission. The first request does the work; a repeat with the same key gets the first answer back (with `Idempotent-Replayed: true`) instead of doing it again, and a repeat that arrives while the first is still running gets `409`. Reusing a key for a different request gets `422`. Only successful answers are kept, so after an error the same key can be tried again. Requests without the header work as before.
+
+**Form rules shared with the website:** `contracts/validation-rules.json` lists sample values each form must accept or refuse (passwords, names, phone numbers, addresses). The website keeps an identical copy. Each project's tests check its own rules against it, and when both projects sit side by side the tests also check that the two copies match. To change a rule, change it on both sides and update the file in both.
 
 **Shutdown:** on `SIGTERM`/`SIGINT` the server stops the jobs, stops taking requests, lets running requests finish (up to 10 s), closes the database connections and exits.
 
