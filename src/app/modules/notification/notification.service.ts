@@ -6,6 +6,7 @@ import AppError from "../../errors/AppError";
 import { IRequestUser } from "../../interfaces/requestUser.interface";
 import { prisma } from "../../lib/prisma";
 import { logger } from "../../lib/logger";
+import { languagesOf } from "../../lib/language";
 
 export interface INotificationInput {
     userId: string;
@@ -21,20 +22,43 @@ export interface INotificationInput {
      * notification was actually stored, so a deduplicated reminder is never texted twice.
      */
     sms?: { to: string | null | undefined; text: string };
+    /**
+     * The same notification in Bangla. People who chose Bangla on the site get this version (in the
+     * app, as an alert and as a text); everyone else gets the English one above.
+     */
+    bn?: { title: string; message: string; sms?: string };
 }
+
+/** Swaps in the Bangla text for people who chose Bangla. */
+const inTheirLanguage = async (rows: INotificationInput[]): Promise<INotificationInput[]> => {
+    const translated = rows.filter((row) => row.bn);
+    if (!translated.length) return rows;
+    const languages = await languagesOf(translated.map((row) => row.userId));
+    return rows.map((row) => {
+        if (!row.bn || languages.get(row.userId) !== "bn") return row;
+        return {
+            ...row,
+            title: row.bn.title,
+            message: row.bn.message,
+            sms: row.sms ? { to: row.sms.to, text: row.bn.sms ?? row.sms.text } : undefined,
+        };
+    });
+};
 
 /**
  * Stores notifications. Never throws: a notification problem must not undo a booking, a payment
  * or a refund — it is logged and the caller carries on.
  */
 const notify = async (input: INotificationInput | INotificationInput[]) => {
-    const rows = (Array.isArray(input) ? input : [input]).filter((n) => n.userId);
-    if (!rows.length) return 0;
+    const given = (Array.isArray(input) ? input : [input]).filter((n) => n.userId);
+    if (!given.length) return 0;
     try {
-        // `sms` isn't a column: store everything else.
+        const rows = await inTheirLanguage(given);
+        // `sms` and `bn` aren't columns: store everything else.
         const data = rows.map((row) => {
             const stored = { ...row };
             delete stored.sms;
+            delete stored.bn;
             return stored;
         });
         const texts = rows.filter((row) => row.sms && isTextingEnabled());

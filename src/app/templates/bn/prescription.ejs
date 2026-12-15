@@ -1,0 +1,268 @@
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background-color: #f5f5f5;
+        line-height: 1.6;
+      }
+
+      .container {
+        max-width: 600px;
+        margin: 0 auto;
+        background-color: #ffffff;
+        padding: 40px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      }
+
+      .header {
+        text-align: center;
+        border-bottom: 2px solid #007bff;
+        padding-bottom: 20px;
+        margin-bottom: 30px;
+      }
+
+      .header h1 {
+        color: #007bff;
+        font-size: 28px;
+        margin-bottom: 5px;
+      }
+
+      .header p {
+        color: #555;
+        font-size: 14px;
+      }
+
+      .greeting {
+        color: #333;
+        font-size: 16px;
+        margin-bottom: 20px;
+      }
+
+      .content {
+        margin-bottom: 30px;
+      }
+
+      .section {
+        margin-bottom: 25px;
+      }
+
+      .section-title {
+        color: #007bff;
+        font-size: 14px;
+        font-weight: bold;
+        text-transform: uppercase;
+        margin-bottom: 10px;
+      }
+
+      .info-grid {
+        background-color: #f9f9f9;
+        padding: 15px;
+        border-radius: 5px;
+        border-left: 4px solid #007bff;
+      }
+
+      .info-row {
+        margin-bottom: 10px;
+        font-size: 14px;
+      }
+
+      .info-row:last-child {
+        margin-bottom: 0;
+      }
+
+      .info-row strong {
+        color: #333;
+        display: inline-block;
+        width: 150px;
+      }
+
+      .info-row span {
+        color: #666;
+      }
+
+      .instructions {
+        background-color: #e8f4f8;
+        padding: 20px;
+        border-radius: 5px;
+        border-left: 4px solid #17a2b8;
+        margin: 20px 0;
+      }
+
+      .instructions-title {
+        color: #17a2b8;
+        font-weight: bold;
+        font-size: 14px;
+        text-transform: uppercase;
+        margin-bottom: 10px;
+      }
+
+      .instructions-content {
+        color: #333;
+        font-size: 14px;
+        line-height: 1.8;
+        white-space: pre-wrap;
+      }
+
+      .pdf-section {
+        background-color: #fff3cd;
+        padding: 15px;
+        border-radius: 5px;
+        border-left: 4px solid #ffc107;
+        margin: 20px 0;
+        text-align: center;
+      }
+
+      .pdf-link {
+        display: inline-block;
+        background-color: #ffc107;
+        color: #333;
+        padding: 10px 20px;
+        text-decoration: none;
+        border-radius: 5px;
+        font-weight: bold;
+        margin-top: 10px;
+      }
+
+      .pdf-link:hover {
+        background-color: #e0a800;
+      }
+
+      .footer {
+        border-top: 1px solid #ddd;
+        padding-top: 20px;
+        margin-top: 30px;
+        text-align: center;
+        color: #888;
+        font-size: 12px;
+      }
+
+      .warning {
+        color: #dc3545;
+        font-size: 13px;
+        margin-top: 15px;
+      }
+
+      .btn {
+        display: inline-block;
+        background-color: #007bff;
+        color: #ffffff;
+        padding: 12px 30px;
+        text-decoration: none;
+        border-radius: 5px;
+        font-weight: bold;
+        margin-top: 20px;
+      }
+
+      .btn:hover {
+        background-color: #0056b3;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <!-- Header -->
+      <div class="header">
+        <h1>📋 প্রেসক্রিপশন</h1>
+        <p>MediNova — সম্পূর্ণ হাসপাতাল সেবা, এক প্ল্যাটফর্মে</p>
+      </div>
+
+      <!-- Greeting -->
+      <div class="greeting">
+        <p>প্রিয় <strong><%= patientName %></strong>,</p>
+        <p style="margin-top: 10px;">
+          আপনার প্রেসক্রিপশন দেওয়া হয়েছে। নিচের বিবরণ দেখে নিন।
+        </p>
+      </div>
+
+      <!-- Content -->
+      <div class="content">
+        <!-- Doctor Information -->
+        <div class="section">
+          <div class="section-title">👨‍⚕️ ডাক্তারের তথ্য</div>
+          <div class="info-grid">
+            <div class="info-row">
+              <strong>ডাক্তারের নাম:</strong>
+              <span><%= doctorName %></span>
+            </div>
+            <div class="info-row">
+              <strong>বিশেষজ্ঞতা:</strong>
+              <span><%= specialization %></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Prescription Details -->
+        <div class="section">
+          <div class="section-title">📝 প্রেসক্রিপশনের বিবরণ</div>
+          <div class="info-grid">
+            <div class="info-row">
+              <strong>প্রেসক্রিপশন আইডি:</strong>
+              <span><%= prescriptionId %></span>
+            </div>
+            <div class="info-row">
+              <strong>অ্যাপয়েন্টমেন্টের তারিখ:</strong>
+              <span><%= appointmentDate %></span>
+            </div>
+            <div class="info-row">
+              <strong>দেওয়ার তারিখ:</strong>
+              <span><%= issuedDate %></span>
+            </div>
+            <% if (followUpDate) { %>
+            <div class="info-row">
+              <strong>ফলো-আপের তারিখ:</strong>
+              <span><%= followUpDate %></span>
+            </div>
+            <% } %>
+          </div>
+        </div>
+
+        <!-- Instructions -->
+        <div class="section">
+          <div class="instructions">
+            <div class="instructions-title">💊 ওষুধ, পরীক্ষা ও পরামর্শ</div>
+            <div class="instructions-content"><%= instructions %></div>
+          </div>
+        </div>
+
+        <!-- PDF Download -->
+        <div class="pdf-section">
+          <p>📥 <strong>প্রেসক্রিপশন PDF ডাউনলোড করুন</strong></p>
+          <p style="font-size: 12px; color: #666; margin-top: 10px;">
+            প্রেসক্রিপশন PDF এই ইমেইলের সঙ্গে সংযুক্ত। নিচের লিংক থেকেও ডাউনলোড করতে পারেন।
+          </p>
+          <% if (pdfUrl) { %>
+          <a href="<%= pdfUrl %>" class="pdf-link">PDF ডাউনলোড</a>
+          <% } %>
+        </div>
+
+        <!-- Important Notes -->
+        <div class="section" style="background-color: #f0f0f0; padding: 15px; border-radius: 5px;">
+          <p style="color: #666; font-size: 13px;">
+            <strong>⚠️ গুরুত্বপূর্ণ:</strong> ডাক্তারের সব নির্দেশনা মনোযোগ দিয়ে মেনে চলুন। কোনো প্রশ্ন বা দুশ্চিন্তা থাকলে
+            দ্রুত আপনার চিকিৎসকের সঙ্গে যোগাযোগ করুন।
+          </p>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="footer">
+        <p>
+          এটি MediNova থেকে স্বয়ংক্রিয়ভাবে পাঠানো ইমেইল। অনুগ্রহ করে উত্তর দেবেন না। কোনো প্রশ্ন থাকলে
+          আমাদের সাপোর্ট দলের সঙ্গে যোগাযোগ করুন।
+        </p>
+        <p style="margin-top: 10px;">আরও তথ্যের জন্য দেখুন: <strong>https://medinova.app</strong></p>
+      </div>
+    </div>
+  </body>
+</html>

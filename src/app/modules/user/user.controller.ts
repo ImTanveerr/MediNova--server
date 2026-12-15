@@ -50,7 +50,13 @@ const updateMyProfile = catchAsync(
     }
 )
 
+const setLanguage = catchAsync(async (req: Request, res: Response) => {
+    const result = await UserService.setLanguage(req.user, req.body.language);
+    sendResponse(res, { httpStatusCode: status.OK, success: true, message: "Language saved", data: result });
+});
+
 export const UserController = {
+    setLanguage,
     updateMyProfile,
     createDoctor,
     createAdmin,

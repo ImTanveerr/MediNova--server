@@ -2,7 +2,7 @@ import { AppointmentStatus, NotificationLevel, NotificationType, PaymentStatus }
 import { prisma } from "../../lib/prisma";
 import { clinicDateTime, localDateKey } from "../../utils/clinicTime";
 import { INotificationInput, NotificationService } from "./notification.service";
-import { LINKS, timeOnly, dr } from "./notification.events.shared";
+import { LINKS, timeOnly, dr, timeOnlyBn, drBn, bnNum } from "./notification.events.shared";
 
 /** Scheduled serial reminders (run by the cron job). */
 /**
@@ -44,6 +44,8 @@ export const sendDueReminders = async () => {
 
     for (const a of upcoming) {
         const unpaidNote = a.paymentStatus === PaymentStatus.PAID ? "" : " Payment is still due.";
+        const unpaidNoteBn = a.paymentStatus === PaymentStatus.PAID ? "" : " পেমেন্ট এখনও বাকি।";
+        const serialBn = `সিরিয়াল #${bnNum(a.tokenNumber ?? "")}`;
         const soon = a.expectedTime <= inOneHour;
 
         if (soon) {
@@ -59,6 +61,11 @@ export const sendDueReminders = async () => {
                     to: a.patient.contactNumber,
                     text: `Serial #${a.tokenNumber} with ${dr(a.doctor.name)} is expected at ${timeOnly(a.expectedTime)}. Please head to the chamber now.${unpaidNote}`,
                 },
+                bn: {
+                    title: `আপনার পালা কাছে — ${serialBn}`,
+                    message: `${drBn(a.doctor.name)}-এর কাছে আপনার আনুমানিক সময় ${timeOnlyBn(a.expectedTime)}। এখনই চেম্বারের দিকে রওনা দিন।${unpaidNoteBn}`,
+                    sms: `${drBn(a.doctor.name)}-এর কাছে ${serialBn}, আনুমানিক ${timeOnlyBn(a.expectedTime)}। এখনই চেম্বারে আসুন।${unpaidNoteBn}`,
+                },
             });
         } else if (a.createdAt <= twoHoursAgo) {
             rows.push({
@@ -72,6 +79,11 @@ export const sendDueReminders = async () => {
                 sms: {
                     to: a.patient.contactNumber,
                     text: `Visit today: serial #${a.tokenNumber} with ${dr(a.doctor.name)}, expected around ${timeOnly(a.expectedTime)}. Arrive 10 minutes early.${unpaidNote}`,
+                },
+                bn: {
+                    title: `আজ ভিজিট — ${serialBn}`,
+                    message: `${drBn(a.doctor.name)}-এর কাছে আপনার আনুমানিক সময় ${timeOnlyBn(a.expectedTime)}। ১০ মিনিট আগে আসুন।${unpaidNoteBn}`,
+                    sms: `আজ ভিজিট: ${drBn(a.doctor.name)}-এর কাছে ${serialBn}, আনুমানিক ${timeOnlyBn(a.expectedTime)}। ১০ মিনিট আগে আসুন।${unpaidNoteBn}`,
                 },
             });
         }
@@ -92,6 +104,10 @@ export const sendDueReminders = async () => {
             title: `Session starts at ${timeOnly(s.start)}`,
             message: `${s.count} patient${s.count === 1 ? " is" : "s are"} booked. Open the patient queue to start.`,
             link: LINKS.doctorQueue,
+            bn: {
+                title: `সেশন শুরু ${timeOnlyBn(s.start)}`,
+                message: `${bnNum(s.count)} জন রোগী বুক করেছেন। শুরু করতে রোগীর লাইন খুলুন।`,
+            },
             dedupeKey: `session-soon:${key}`,
         });
     }

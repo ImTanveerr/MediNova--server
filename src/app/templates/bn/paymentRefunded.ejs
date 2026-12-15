@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>টাকা ফেরত</title>
+</head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="background:#0f766e;padding:24px 28px;color:#ffffff;">
+              <p style="margin:0;font-size:14px;opacity:0.85;">MediNova</p>
+              <h1 style="margin:6px 0 0;font-size:22px;">আপনার পেমেন্ট ফেরত দেওয়া হয়েছে</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;font-size:15px;line-height:1.5;">
+              <p style="margin:0 0 16px;">প্রিয় <%= patientName %>,</p>
+              <p style="margin:0 0 16px;">
+                <strong><%= appointmentTime %></strong>-এ <strong><%= doctorName %></strong>-এর সঙ্গে আপনার অ্যাপয়েন্টমেন্টের
+                <strong>৳<%= Number(amount).toFixed(2) %></strong> ফেরত দেওয়া হয়েছে।
+              </p>
+              <% if (reason) { %>
+              <p style="margin:0 0 16px;">কারণ: <%= reason %></p>
+              <% } %>
+              <p style="margin:0 0 16px;">
+                <% if (isCard) { %>
+                টাকা যে কার্ডে পরিশোধ করেছিলেন সেখানেই ফেরত যাবে। সাধারণত ৫–১০ কর্মদিবসের মধ্যে ব্যাংকে দেখা যায়।
+                <% } else { %>
+                আপনি নগদ পরিশোধ করেছিলেন, তাই ক্লিনিকের কাউন্টার থেকে টাকা ফেরত নেবেন।
+                <% } %>
+              </p>
+              <p style="margin:0;font-size:13px;color:#64748b;">লেনদেন: <span style="font-family:monospace;"><%= transactionId %></span></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
