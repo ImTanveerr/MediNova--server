@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { WARD } from "../../utils/roles";
 import { Role } from "../../../generated/prisma/enums";
 import { checkAuth } from "../../middleware/checkAuth";
 import { uploadPatientFiles } from "../../middleware/upload/uploadPatientFiles";
@@ -24,13 +25,14 @@ router.get("/reports/:reportId/view",
     checkAuth(Role.PATIENT, Role.DOCTOR, Role.ADMIN, Role.SUPER_ADMIN),
     PatientController.getMedicalReportViewUrl);
 
-// Admin-only: monitor and manage patient accounts. (Block / unblock goes through
+// Admins manage patient accounts; the front desk and nurses can look patients up.
+// (Block / unblock goes through
 // PATCH /admins/change-user-status, which already enforces who may change whose status.)
 router.get("/",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(...WARD),
     PatientController.getAllPatients);
 router.get("/:id",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(...WARD),
     PatientController.getPatientById);
 router.patch("/:id",
     checkAuth(Role.ADMIN, Role.SUPER_ADMIN),

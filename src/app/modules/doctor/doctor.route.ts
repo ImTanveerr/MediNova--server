@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { audit } from "../../middleware/audit";
 import { Role } from "../../../generated/prisma/enums";
 import { checkAuth } from "../../middleware/checkAuth";
 import { optionalAuth } from "../../middleware/optionalAuth";
@@ -20,10 +21,10 @@ router.get("/:id",
     checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
     DoctorController.getDoctorById);
 router.patch("/:id",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN), audit("doctor.update", "doctor"),
     validateRequest(updateDoctorZodSchema), DoctorController.updateDoctor);
 router.delete("/:id",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN), audit("doctor.delete", "doctor"),
     DoctorController.deleteDoctor);
 
 export const DoctorRoutes = router;
