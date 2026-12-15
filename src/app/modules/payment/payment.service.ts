@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import status from "http-status";
+import { isHospitalStaff } from "../../utils/roles";
 import Stripe from "stripe";
-import { PaymentMethod, PaymentStatus, Role } from "../../../generated/prisma/enums";
+import { PaymentMethod, PaymentStatus } from "../../../generated/prisma/enums";
 import { deleteFileFromCloudinary, getSignedPdfViewUrl, parseCloudinaryUrl, uploadPdfToCloudinary } from "../../config/cloudinary.config";
 import { envVars } from "../../config/env";
 import { stripe } from "../../config/stripe.config";
@@ -303,7 +304,7 @@ const getInvoiceViewUrl = async (appointmentId: string, user: IRequestUser) => {
         include: { patient: true, doctor: true, payment: true },
     });
 
-    const isAdmin = user.role === Role.ADMIN || user.role === Role.SUPER_ADMIN;
+    const isAdmin = isHospitalStaff(user.role);
     if (!appointment || (!isAdmin && appointment.patient.email !== user.email)) {
         throw new AppError(status.NOT_FOUND, "Invoice not found");
     }
