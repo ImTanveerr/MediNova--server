@@ -30,6 +30,13 @@ model Appointment {
     patientId String
     patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
 
+    // Set when the account holder booked for a family member; null means the visit is for the account holder.
+    familyMemberId String?
+    familyMember   FamilyMember? @relation(fields: [familyMemberId], references: [id], onDelete: SetNull)
+
+    // How many times the patient moved this visit to another session (limited per appointment).
+    rescheduleCount Int @default(0)
+
     doctorId String
     doctor   Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
 
@@ -41,6 +48,7 @@ model Appointment {
     @@index([doctorId])
     @@index([sessionStart])
     @@index([status])
+    @@index([familyMemberId])
     @@unique([doctorId, sessionStart, tokenNumber])
     @@map("appointments")
 }

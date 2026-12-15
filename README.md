@@ -23,7 +23,8 @@ The project has two apps that run side by side:
 8. [Project structure](#project-structure)
 9. [API overview](#api-overview)
 10. [Background jobs](#background-jobs)
-11. [Troubleshooting](#troubleshooting)
+11. [Health checks, logs and outside services](#health-checks-logs-and-outside-services)
+12. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -33,9 +34,9 @@ The project has two apps that run side by side:
 
 | Role | What they can do |
 | --- | --- |
-| **Patient** | Register (email + OTP, or Google), book appointments, pay online (Stripe) or at the clinic, track their serial, view prescriptions and invoices, see prescribed diagnostic tests with prices and pay for them online, keep health records and medical reports, review doctors. |
-| **Doctor** | Set weekly availability, see the live patient queue, write prescriptions (medicines with morning/noon/night dosing and before/after-meal timing, tests picked from the clinic's test catalog, advice, follow-up), read patients' health records and reports. |
-| **Admin** | Manage doctors, admins, specialties, schedules, appointments, patients, prescriptions and reviews. Manage the diagnostic test catalog (names, prices, preparation) and see test orders. Monitor payments: Stripe sync, record cash, refund, resend invoice. |
+| **Patient** | Register (email + OTP, or Google), book appointments, pay online (Stripe) or at the clinic, track their serial, view prescriptions and invoices, see prescribed diagnostic tests with prices and pay for them online, see lab results, keep health records and medical reports, review doctors, add family members and book for them, reschedule upcoming visits. |
+| **Doctor** | Set weekly availability, see the live patient queue, write prescriptions (medicines with morning/noon/night dosing and before/after-meal timing, tests picked from the clinic's test catalog, advice, follow-up), read patients' health records and reports, reply to reviews. |
+| **Admin** | Manage doctors, admins, specialties, schedules, appointments, patients, prescriptions and reviews. Manage the diagnostic test catalog (names, prices, preparation, normal ranges), see test orders and enter results. Handle NGO requests. Monitor payments: Stripe sync, record cash, refund, resend invoice. |
 | **Super admin** | Top-level administrator with full access. One is created automatically on first start from `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD`. |
 
 ### Highlights
@@ -51,6 +52,11 @@ The project has two apps that run side by side:
 - **Dashboards and stats** for each role.
 - **Reports.** Admin report for a date range: bookings, no-show rate, real waiting and consultation times, revenue by month and source, busiest weekdays and per-doctor figures, plus CSV exports of appointments and payments.
 - **Health plans.** Admin-managed checkup bundles built from diagnostic tests. Patients request a plan; admins move the request through contacted → scheduled → completed (or cancelled). The plan price is saved on the request.
+- **Family members.** A patient can add up to 10 family members and book visits for them. Prescriptions and their PDFs use the family member's name and details.
+- **Rescheduling.** Patients can move an upcoming visit to another session of the same doctor, up to 2 times and no later than 1 hour before the expected time. The new serial and expected time are emailed.
+- **Lab results.** Tests can define parameters with units and normal ranges. The lab enters values; patients see them with out-of-range values flagged.
+- **Reviews.** Rating breakdown per doctor, and one public reply per review from the doctor.
+- **NGO requests.** A public form for partnership and sponsored-care requests; admins track them with a status and note.
 - **Medicine orders.** A pharmacy price list and cash-on-delivery orders. Prescription-only items need one of the patient's own prescriptions. Prices are saved on the order; admins move it through confirmed → out for delivery → delivered, or cancel with a reason.
 
 ---
@@ -155,8 +161,9 @@ Create `.env.local`:
 # Backend API base, including /api/v1
 NEXT_PUBLIC_API_BASE_URL=http://localhost:5000/api/v1
 
-# Must be exactly the same as ACCESS_TOKEN_SECRET in the backend .env
-JWT_ACCESS_SECRET=<same value as backend ACCESS_TOKEN_SECRET>
+# Public key for checking login tokens: the ACCESS_TOKEN_PUBLIC_KEY line printed by
+# `pnpm keys:access` in the backend (one line, in double quotes)
+ACCESS_TOKEN_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----"
 ```
 
 Start it:
@@ -179,11 +186,12 @@ The server refuses to start if any **required** variable is missing.
 | --- | :---: | --- |
 | `NODE_ENV` | ✔ | `development` |
 | `PORT` | ✔ | `5000` |
+| `LOG_LEVEL` |  | `debug`, `info`, `warn` or `error`. Default: `debug` in development, `info` in production |
 | `DATABASE_URL` | ✔ | `postgresql://user:password@localhost:5432/medinova` (add `?sslmode=require` for hosted databases) |
 | `BETTER_AUTH_SECRET` | ✔ | Long random string, e.g. `openssl rand -base64 32` |
 | `BETTER_AUTH_URL` | ✔ | `http://localhost:5000` (the backend's own URL) |
 | `FRONTEND_URL` | ✔ | `http://localhost:3000`. Used for CORS, email links and redirects. |
-| `ACCESS_TOKEN_SECRET` | ✔ | Long random string. **The frontend's `JWT_ACCESS_SECRET` must match it.** |
+| `ACCESS_TOKEN_PRIVATE_KEY` | ✔ | Private key (ES256) that signs access tokens, on one line in double quotes. Create it with `pnpm keys:access`, which also prints the public key for the frontend's `ACCESS_TOKEN_PUBLIC_KEY`. |
 | `REFRESH_TOKEN_SECRET` | ✔ | A different long random string |
 | `ACCESS_TOKEN_EXPIRES_IN` | ✔ | `1d` |
 | `REFRESH_TOKEN_EXPIRES_IN` | ✔ | `7d` |
@@ -219,7 +227,7 @@ The server refuses to start if any **required** variable is missing.
 | Variable | Description |
 | --- | --- |
 | `NEXT_PUBLIC_API_BASE_URL` | Backend base URL **including `/api/v1`**, e.g. `http://localhost:5000/api/v1` |
-| `JWT_ACCESS_SECRET` | Same value as the backend `ACCESS_TOKEN_SECRET`. Used to read the signed-in user's role for route protection. |
+| `ACCESS_TOKEN_PUBLIC_KEY` | The public key printed by the backend's `pnpm keys:access`. Used to check the login cookie for route protection; it can't create tokens. |
 
 > Never commit real `.env` or `.env.local` files. Keep only placeholder values in `.env.example`.
 
@@ -254,9 +262,12 @@ The server refuses to start if any **required** variable is missing.
 | `pnpm build` | Type-check and compile to `dist/` |
 | `pnpm start` | Run the compiled build (`node dist/server.js`) |
 | `pnpm lint` | ESLint |
+| `pnpm typecheck` | Type-check without building |
+| `pnpm test` | Unit tests (Vitest): booking and queue rules, "only your own records" access checks, payment and refund rules, and upload checks. They use fake database/Stripe/Cloudinary and placeholder settings (`src/test/setup.ts`), never your `.env`. |
 | `pnpm migrate` | `prisma migrate dev`: create and apply a migration after schema changes (development) |
 | `npx prisma migrate deploy` | Apply existing migrations (first setup, CI, production) |
 | `pnpm generate` | Regenerate the Prisma client |
+| `pnpm keys:access` | Create a new key pair for login tokens (prints the backend and frontend `.env` lines) |
 | `pnpm studio` | Open Prisma Studio |
 | `pnpm stripe:webhook` | Forward Stripe webhooks to the local API |
 
@@ -269,6 +280,13 @@ The server refuses to start if any **required** variable is missing.
 | `pnpm build` | Production build (needs **Bun**) |
 | `pnpm start` | Serve the production build (needs **Bun**) |
 | `pnpm lint` | ESLint |
+| `pnpm typecheck` | Type-check |
+| `pnpm test` | Unit tests (Vitest), including a Bangla-completeness check |
+| `pnpm test:e2e` | Browser tests (Playwright); needs both dev servers running |
+
+**Uploads:** every uploaded file (profile photos, specialty icons, medical and lab reports) is checked by its actual contents, not its name: only real JPG, PNG, WebP (and PDF for reports) are accepted, PDFs that run scripts or carry attachments are refused, and the size limit is checked before anything is sent to Cloudinary (`src/app/config/multer.config.ts`, `fileType.ts`).
+
+**CI:** both repos run `.github/workflows/ci.yml` on every push and pull request: install, type-check, lint, unit tests, build.
 
 ---
 
@@ -281,39 +299,75 @@ prisma/
   schema/                 # Prisma schema, one file per area (auth, doctor, appointment, ...)
   migrations/             # SQL migrations, applied in order
 src/
-  server.ts               # Boot: seed super admin, start HTTP server
-  app.ts                  # Express app: CORS, Better Auth, Stripe webhook, cron jobs, routes
+  server.ts               # Boot: seed super admin, start HTTP server and jobs; graceful shutdown
+  app.ts                  # Express app: request ids, health checks, CORS, Better Auth, Stripe webhook, routes
   app/
-    config/               # env loading, Cloudinary, Multer upload rules
-    lib/                  # Better Auth setup (auth.ts), Prisma client
-    middleware/           # checkAuth, validateRequest, upload handlers, global error handler
-    module/<feature>/     # route → controller → service (+ validation, interface, utils)
-    templates/            # EJS email templates
-    utils/                # email sender, PDF helpers, clinic time, seed, ...
+    config/               # env loading, Cloudinary, Multer, Stripe
+    jobs/                 # scheduled background jobs, each behind a database lock
+    lib/                  # Better Auth setup (auth.ts), Prisma client, logger, super-admin seed
+    middleware/           # checkAuth, optionalAuth, validateRequest, rate limits, error handler
+      upload/             # file-upload handlers (profile photo, patient files, lab reports)
+    modules/<feature>/    # one folder per feature: route → controller → service
+                          # (+ validation, interface, constant, utils when needed)
+                          # Big services are split by job, e.g. diagnostic.catalog / .checkout /
+                          # .orders; the original <module>.service.ts gathers them into one object,
+                          # so callers keep importing it. Tests sit next to the code (*.test.ts).
+    integrations/         # outside services: email, SMS, web push, PDF generation
+    errors/               # AppError + Prisma/Zod error mapping, upload cleanup on error
+    interfaces/           # shared TypeScript types (request user, query, errors)
+    shared/               # catchAsync, sendResponse
+    routes/               # mounts every module router under /api/v1, plus /health
+    templates/            # EJS email / PDF templates
+    utils/                # small helpers: QueryBuilder, clinic time, JWT, cookies, serials, retries/timeouts
   generated/prisma/       # generated Prisma client (don't edit)
 ```
 
-Modules: `auth`, `user`, `admin`, `doctor`, `patient`, `specialty`, `availability`, `appointment`, `prescription`, `diagnostic`, `payment`, `review`, `notification`, `stats`.
+Modules: `auth`, `user`, `admin`, `doctor`, `patient`, `specialty`, `availability`, `appointment`, `queue`, `prescription`, `diagnostic`, `healthPlan`, `medicine`, `payment`, `review`, `notification`, `push`, `report`, `stats`, `family`, `ngo`.
+
+Other docs live in `docs/`: the Postman collection (`docs/postman-collection.json`) and the original task brief (`docs/tasks/`).
 
 ### Frontend
 
 ```
 src/
-  app/
-    (commonLayout)/          # public pages: home, doctors, login, register, verify-email, ...
-    (dashboardLayout)/       # role dashboards: /dashboard (patient), /doctor/dashboard, /admin/dashboard
-    api/                     # route handlers that open stored files: invoices, prescriptions, reports
-  components/modules/        # feature UI (Admin, Doctor, Appointments, Medical, Profile, Auth, ...)
-  services/                  # API calls (server actions + axios client)
-  types/  zod/  lib/  hooks/
-  proxy.ts                   # route protection and role-based redirects
+├── app/                         Routes (Next.js App Router)
+│   ├── (commonLayout)/          Public site: home, find a doctor, doctor profile, diagnostics,
+│   │                            health plans, medicine, NGOs, and the sign-in pages
+│   ├── (dashboardLayout)/
+│   │   ├── admin/dashboard/     Admin pages (doctors, patients, appointments, payments, reports, …)
+│   │   ├── doctor/dashboard/    Doctor pages (patient queue, schedule, prescriptions, …)
+│   │   ├── dashboard/           Patient pages (appointments, health records, orders, …)
+│   │   └── (commonProtectedLayout)/  My profile, change password (all roles)
+│   ├── queue/[doctorId]/        Public waiting-room screen
+│   ├── _actions/                Server actions used by forms
+│   └── api/                     Small route handlers that open stored PDFs
+├── components/
+│   ├── layout/                  Site chrome: BrandLogo, public/ (navbar, footer), dashboard/ (sidebar, navbar)
+│   ├── modules/                 Screens and sections, one folder per feature:
+│   │   ├── Home/                Homepage sections (hero, departments, specialists, FAQ, …)
+│   │   ├── Diagnostics/         Public diagnostics page and test catalog
+│   │   ├── Admin/ Doctor/ Patient/   Screens used by only one role
+│   │   └── Appointments/ Prescriptions/ Reviews/ Queue/ Medicine/ HealthPlans/
+│   │       Consultation/ Availability/ Profile/ Auth/ Dashboard/   Shared feature screens
+│   ├── shared/                  Reusable pieces: DataTable, PageHeader, NotificationBell, ThemeToggle, …
+│   └── ui/                      shadcn/ui primitives (don't edit by hand)
+├── services/                    One file per backend area; functions that call the API
+├── lib/
+│   ├── auth/                    Session cookies, tokens, JWT check, current user, role routes
+│   ├── http/                    Axios client, server-side fetch helpers, error messages
+│   └── …                        theme.ts (shared styles), brand.ts, navItems.ts, formatting, clinic time
+├── i18n/                        English / Bangla texts (messages/) and the language switch
+├── styles/theme.css             Every colour, light and dark (the only place to change colours)
+├── validations/                 Zod schemas for forms
+├── hooks/  providers/  types/
+└── proxy.ts                     Route protection and role-based redirects
 ```
 
 ---
 
 ## API overview
 
-All endpoints are under `http://localhost:5000/api/v1`. A Postman collection is included: `Backend-PH-Healthcare-Management-System-API.postman_collection-test.json`.
+All endpoints are under `http://localhost:5000/api/v1`. A Postman collection is included: `docs/postman-collection.json`.
 
 | Prefix | Purpose |
 | --- | --- |
@@ -324,16 +378,18 @@ All endpoints are under `http://localhost:5000/api/v1`. A Postman collection is 
 | `/patients` | Patient profile, health data, medical reports, admin patient management |
 | `/specialties` | Specialties |
 | `/availability` | Doctors' weekly sessions |
-| `/appointments` | Booking, queue, status changes, cancellation, marking a called patient absent (`PATCH /appointments/:id/no-show`) |
+| `/appointments` | Booking, queue, status changes, cancellation, marking a called patient absent (`PATCH /appointments/:id/no-show`), rescheduling (`PATCH /appointments/:id/reschedule`) |
 | `/prescriptions` | Create, edit, list and open prescription PDFs |
 | `/queue` | Public live queue of a doctor for today (`GET /queue/:doctorId`) and its Server-Sent Events stream (`/queue/:doctorId/stream`). Serial numbers only. |
 | `/push` | Browser push: the public VAPID key (`GET /push/public-key`) and turning push on or off for the logged-in user's browser (`POST /push/subscribe`, `POST /push/unsubscribe`) |
-| `/diagnostics` | Test catalog (admin CRUD; doctors and patients read), patients' tests and Stripe checkout, admin test orders |
+| `/diagnostics` | Test catalog (admin CRUD; doctors and patients read), patients' tests and Stripe checkout, admin test orders and results (`PUT /diagnostics/ordered-tests/:testId/results`) |
 | `/payments` | Checkout, invoices, admin payment actions |
 | `/reports` | Admin report (`GET /reports?from&to`) and CSV exports (`/reports/export/appointments`, `/reports/export/payments`) |
 | `/health-plans` | Public list of active plans; patients' requests (`POST /:id/request`, `GET /my-requests`, cancel); admin plan CRUD and request handling |
 | `/medicines` | Public price list; patients' orders (`POST /orders`, `GET /my-orders`, cancel); admin catalog CRUD and order handling |
-| `/reviews` | Doctor reviews |
+| `/reviews` | Doctor reviews, rating breakdown, doctor replies (`PUT /reviews/:id/reply`) |
+| `/family` | The patient's family members (list, add, edit, remove) |
+| `/ngo` | Public request form (`POST /ngo/inquiries`); admin list and status updates |
 | `/notifications` | In-app notifications |
 | `/stats` | Dashboard statistics |
 
@@ -346,13 +402,36 @@ Other endpoints:
 
 ## Background jobs
 
-These run inside the API process (node-cron):
+These run inside the API process (node-cron, `src/app/jobs/`). Each run first takes a database lock, so if more than one copy of the server runs, only one does each job and the others skip that run. A run never overlaps with itself, is abandoned after 10 minutes, and the lock is released automatically if the server stops mid-run.
 
 | Schedule | Job |
 | --- | --- |
 | Every 25 min | Cancel unpaid appointments: pay-now checkouts abandoned for 30+ minutes, and any unpaid appointment whose time has passed |
 | Every 5 min | Send serial reminders to patients (in the app, by browser push when VAPID keys are set, and by text when `SMS_PROVIDER` is set) and "session starts soon" reminders to doctors |
 | Daily 03:30 | Delete read notifications older than 90 days |
+
+## Health checks, logs and outside services
+
+**Health checks** (no login, no rate limit, never cached):
+
+| Endpoint | Meaning |
+| --- | --- |
+| `GET /health` | The server is up. Use for liveness checks |
+| `GET /health/ready` | The database also answers within 3 seconds; `503` if not. Use for uptime monitors and readiness checks |
+
+**Logs:** every request gets an id, returned in the `X-Request-Id` header (a caller's own valid id is kept). Every log line written while handling it carries that id and, after login, the user's id. One line is written per request (method, path, status, time), never bodies or query values. In production each line is a JSON object; in development it's a short readable line. Passwords, tokens, cookies, codes and card data are always replaced with `[redacted]`, and email addresses and phone numbers are masked. For unexpected server errors the API response includes the `requestId`, so a user's report can be matched to the log.
+
+**Outside services:** calls have time limits and only retry when repeating is safe, so one slow service can't hang a request:
+
+| Service | Time limit | Retries |
+| --- | --- | --- |
+| Stripe | 20 s | 2, with Stripe's idempotency keys (a payment or refund is never made twice) |
+| Cloudinary | 60 s | 2 on connection errors, time-outs and server errors (each upload has a fixed id, so a retry overwrites) |
+| Email (SMTP) | 10 s to connect, 30 s idle | 2, only if the mail server couldn't be reached (nothing was sent) |
+| SMS (Twilio) | 10 s | 2, only on connection errors or "too many requests" |
+| Browser push | 10 s | none (best effort) |
+
+**Shutdown:** on `SIGTERM`/`SIGINT` the server stops the jobs, stops taking requests, lets running requests finish (up to 10 s), closes the database connections and exits.
 
 ---
 
@@ -362,7 +441,7 @@ These run inside the API process (node-cron):
 A backend `.env` value is missing. Compare it with the [table above](#backend-env).
 
 **Signed in but immediately sent back to `/login`, or the dashboard shows nothing**
-The frontend's `JWT_ACCESS_SECRET` doesn't match the backend's `ACCESS_TOKEN_SECRET`. Make them identical and restart the frontend.
+The frontend's `ACCESS_TOKEN_PUBLIC_KEY` isn't the pair of the backend's `ACCESS_TOKEN_PRIVATE_KEY`. Run `pnpm keys:access` in the backend, paste both lines, and restart both.
 
 **No emails arrive**
 - For Gmail, use an **App password** and port `465`.

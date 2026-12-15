@@ -1,7 +1,9 @@
 import { v2 as cloudinary, UploadApiResponse } from "cloudinary";
 import status from "http-status";
-import AppError from "../errorHelpers/AppError";
+import AppError from "../errors/AppError";
 import { envVars } from "./env";
+import { logger } from "../lib/logger";
+import { isConnectionError, withRetry } from "../utils/resilience";
 
 cloudinary.config({
     cloud_name: envVars.CLOUDINARY.CLOUDINARY_CLOUD_NAME,
@@ -9,54 +11,19 @@ cloudinary.config({
     api_secret: envVars.CLOUDINARY.CLOUDINARY_API_SECRET,
 })
 
-export const uploadFileToCloudinary = async (
-    buffer : Buffer,
-    fileName: string,
-) : Promise<UploadApiResponse> =>{
+/** Per-request limit for uploads and deletes; a 10 MB report uploads well within it. */
+export const CLOUDINARY_TIMEOUT_MS = 60_000;
 
-    if(!buffer || !fileName) {
-        throw new AppError(status.BAD_REQUEST, "File buffer and file name are required for upload");
-    }
+/** Cloudinary couldn't be reached, timed out or had a server error: safe to repeat, since every
+ *  upload uses a fixed public id with overwrite, and deleting twice is harmless. */
+export const isRetryableCloudinaryError = (error: unknown) => {
+    const e = error as { http_code?: number; name?: string } | null;
+    return isConnectionError(error) || (!!e && ((e.http_code ?? 0) >= 500 || e.name === "TimeoutError"));
+};
 
-    const extension = fileName.split(".").pop()?.toLocaleLowerCase();
-
-    const fileNameWithoutExtension = fileName
-        .split(".")
-        .slice(0, -1)
-        .join(".")
-        .toLowerCase()
-        .replace(/\s+/g, "-")
-        // eslint-disable-next-line no-useless-escape
-        .replace(/[^a-z0-9\-]/g, "");
-
-    const uniqueName =
-        Math.random().toString(36).substring(2) +
-        "-" +
-        Date.now() +
-        "-" +
-        fileNameWithoutExtension;
-
-    const folder = extension === "pdf" ? "pdfs" : "images";
-
-
-    return new Promise((resolve, reject) => {
-        cloudinary.uploader.upload_stream(
-            {
-                resource_type: "auto",
-                public_id: `ph-healthcare/${folder}/${uniqueName}`,
-                folder : `ph-healthcare/${folder}`,
-            },
-            (error, result) => {
-                if(error){
-                    return reject(new AppError(status.INTERNAL_SERVER_ERROR, "Failed to upload file to Cloudinary"));
-                }
-                resolve(result as UploadApiResponse);
-            }
-        ).end(buffer);
-    })
-
-
-}
+/** Runs a Cloudinary call with up to 3 tries. */
+export const cloudinaryWithRetry = <T>(fn: () => Promise<T>, label: string) =>
+    withRetry(fn, { attempts: 3, isRetryable: isRetryableCloudinaryError, label });
 
 /**
  * Uploads a generated PDF (invoice, prescription) as a "raw" file, so Cloudinary keeps it as-is.
@@ -68,21 +35,21 @@ export const uploadPdfToCloudinary = async (
     name: string,
 ): Promise<UploadApiResponse> => {
     const safeName = name.toLowerCase().replace(/[^a-z0-9-]/g, "-");
-    return new Promise((resolve, reject) => {
-        cloudinary.uploader.upload_stream(
-            {
-                resource_type: "raw",
-                public_id: `ph-healthcare/${folder}/${safeName}-${Date.now()}.pdf`,
-                overwrite: true,
-            },
-            (error, result) => {
-                if (error || !result) {
-                    return reject(new AppError(status.INTERNAL_SERVER_ERROR, "Failed to upload PDF to Cloudinary"));
-                }
-                resolve(result);
-            }
-        ).end(buffer);
-    });
+    const publicId = `ph-healthcare/${folder}/${safeName}-${Date.now()}.pdf`;
+    try {
+        return await cloudinaryWithRetry(
+            () => new Promise<UploadApiResponse>((resolve, reject) => {
+                cloudinary.uploader.upload_stream(
+                    { resource_type: "raw", public_id: publicId, overwrite: true, timeout: CLOUDINARY_TIMEOUT_MS },
+                    (error, result) => (error || !result ? reject(error ?? new Error("Upload failed")) : resolve(result)),
+                ).end(buffer);
+            }),
+            "Uploading a PDF",
+        );
+    } catch (error) {
+        logger.error("PDF upload to Cloudinary failed", error);
+        throw new AppError(status.INTERNAL_SERVER_ERROR, "Failed to upload PDF to Cloudinary");
+    }
 }
 
 /**
@@ -122,11 +89,14 @@ export const deleteFileFromCloudinary = async (url : string) => {
     try {
         const parsed = parseCloudinaryUrl(url);
         if (parsed) {
-            await cloudinary.uploader.destroy(parsed.publicId, { resource_type: parsed.resourceType });
-            console.log(`File ${parsed.publicId} deleted from cloudinary`);
+            await cloudinaryWithRetry(
+                () => cloudinary.uploader.destroy(parsed.publicId, { resource_type: parsed.resourceType }),
+                "Deleting a file",
+            );
+            logger.debug(`Deleted ${parsed.publicId} from Cloudinary`);
         }
     } catch (error) {
-        console.error("Error deleting file from Cloudinary:", error);
+        logger.error("Deleting a file from Cloudinary failed", error);
         throw new AppError(status.INTERNAL_SERVER_ERROR, "Failed to delete file from Cloudinary");
     }
 }

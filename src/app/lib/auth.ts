@@ -3,10 +3,11 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { bearer, emailOTP } from "better-auth/plugins";
 import { Role, UserStatus } from "../../generated/prisma/enums";
 import { envVars } from "../config/env";
-import { sendEmail } from "../utils/email";
-import { clinicInfo } from "../utils/pdfDocument";
+import { sendEmail } from "../integrations/email";
+import { clinicInfo } from "../integrations/pdfDocument";
 import { roleLabel, staffInvites } from "../utils/staffInvite";
 import { prisma } from "./prisma";
+import { logger } from "./logger";
 // If your Prisma file is located elsewhere, you can change the path
 
 /** How long an emailed 6-digit code (verification or password reset) stays valid. */
@@ -140,12 +141,12 @@ export const auth = betterAuth({
                   })
 
                    if(!user){
-                    console.error(`User with email ${email} not found. Cannot send verification OTP.`);
+                    logger.warn("Verification code requested for an unknown account; nothing sent.");
                     return;
                    }
 
                    if(user && user.role === Role.SUPER_ADMIN){
-                    console.log(`User with email ${email} is a super admin. Skipping sending verification OTP.`);
+                    logger.debug("Super admin account: verification code skipped.");
                     return;
                    }
 
@@ -163,7 +164,7 @@ export const auth = betterAuth({
                             actionUrl : `${loginBase}/verify-email?email=${encodeURIComponent(email)}`,
                             supportEmail : clinicInfo.email,
                         }
-                    }).catch((error) => console.error("Failed to send verification code:", error));
+                    }).catch((error) => logger.error("Failed to send verification code:", error));
                   }
                 }else if(type === "forget-password"){
                     const user = await prisma.user.findUnique({
@@ -186,7 +187,7 @@ export const auth = betterAuth({
                                 actionUrl : `${loginBase}/reset-password?email=${encodeURIComponent(email)}`,
                                 supportEmail : clinicInfo.email,
                             }
-                        }).catch((error) => console.error("Failed to send password reset code:", error));
+                        }).catch((error) => logger.error("Failed to send password reset code:", error));
                     }
                 }
             },

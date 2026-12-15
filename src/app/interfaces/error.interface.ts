@@ -10,4 +10,5 @@ export interface TErrorResponse {
     errorSources: TErrorSources[];
     stack?: string;
     error?: unknown;
+    requestId?: string;
 }

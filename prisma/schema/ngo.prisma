@@ -1,0 +1,25 @@
+// Requests from NGOs that want to partner with the hospital (sent from the public NGO page).
+model NgoInquiry {
+  id            String            @id @default(uuid(7))
+  organization  String
+  contactName   String
+  email         String
+  phone         String?
+  // What they'd like to do together, e.g. "Free check-up camp for 200 garment workers".
+  message       String            @db.Text
+  status        NgoInquiryStatus  @default(NEW)
+  // Internal note by the admin who handled it.
+  adminNote     String?           @db.Text
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([status])
+  @@map("ngo_inquiries")
+}
+
+enum NgoInquiryStatus {
+  NEW
+  CONTACTED
+  PARTNERED
+  DECLINED
+}
