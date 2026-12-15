@@ -4,6 +4,8 @@ model Prescription {
   // General advice (diet, rest, ...). Medicines and tests are stored as their own rows.
   instructions String?  @db.Text
   pdfUrl       String?
+  // Set once the patient has been reminded to book their follow-up visit.
+  followUpReminderSentAt DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -21,7 +23,6 @@ model Prescription {
   diagnosticPayment DiagnosticPayment?
   medicineOrders    MedicineOrder[]
 
-  @@index([appointmentId])
   @@index([patientId])
   @@index([doctorId])
   @@map("prescriptions")

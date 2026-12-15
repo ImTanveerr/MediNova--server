@@ -63,5 +63,6 @@ model HealthPlanRequest {
 
   @@index([patientId])
   @@index([status])
+  @@index([createdAt])
   @@map("health_plan_requests")
 }

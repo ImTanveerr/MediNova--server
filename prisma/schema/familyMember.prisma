@@ -15,7 +15,8 @@ model FamilyMember {
   patientId String
   patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
 
-  appointments Appointment[]
+  appointments    Appointment[]
+  waitlistEntries WaitlistEntry[]
 
   @@index([patientId])
   @@map("family_members")

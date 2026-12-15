@@ -22,6 +22,5 @@ model PatientHealthData {
   patientId String  @unique
   patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
 
-  @@index([patientId])
   @@map("patient_health_data")
 }

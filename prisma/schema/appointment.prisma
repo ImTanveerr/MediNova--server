@@ -44,10 +44,11 @@ model Appointment {
     review       Review?
     payment      Payment?
 
-    @@index([patientId])
+    @@index([patientId, sessionStart])
     @@index([doctorId])
     @@index([sessionStart])
-    @@index([status])
+    // Unpaid-booking cleanup job: scheduled + unpaid, oldest first.
+    @@index([status, paymentStatus, createdAt])
     @@index([familyMemberId])
     @@unique([doctorId, sessionStart, tokenNumber])
     @@map("appointments")
