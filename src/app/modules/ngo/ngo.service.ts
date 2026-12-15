@@ -25,6 +25,7 @@ const createInquiry = async (payload: INgoInquiryPayload) => {
         title: "New NGO partnership request",
         message: `${payload.organization} (${payload.contactName}) wants to partner with the hospital.`,
         link: "/admin/dashboard/ngo-requests",
+        bn: { title: "নতুন এনজিও অংশীদারিত্বের অনুরোধ", message: `${payload.organization} (${payload.contactName}) হাসপাতালের সঙ্গে অংশীদার হতে চায়।` },
     }).catch(() => undefined);
     return inquiry;
 };

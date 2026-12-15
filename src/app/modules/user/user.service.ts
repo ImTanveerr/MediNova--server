@@ -296,7 +296,13 @@ const updateMyProfile = async (user: IRequestUser, payload: IUpdateMyProfilePayl
     }
 }
 
+const setLanguage = async (user: IRequestUser, language: "en" | "bn") => {
+    await prisma.user.update({ where: { id: user.userId }, data: { language } });
+    return { language };
+};
+
 export const UserService = {
+    setLanguage,
     updateMyProfile,
     createDoctor,
     createAdmin,

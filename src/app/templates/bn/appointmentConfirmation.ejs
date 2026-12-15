@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>অ্যাপয়েন্টমেন্ট নিশ্চিত</title>
+</head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="background:#0f766e;padding:24px 28px;color:#ffffff;">
+              <p style="margin:0;font-size:14px;opacity:0.85;">MediNova</p>
+              <h1 style="margin:6px 0 0;font-size:22px;">আপনার অ্যাপয়েন্টমেন্ট নিশ্চিত হয়েছে</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              <p style="margin:0 0 16px;font-size:15px;">প্রিয় <%= patientName %>,</p>
+              <p style="margin:0 0 20px;font-size:15px;line-height:1.5;">
+                <strong><%= doctorName %></strong>-এর সঙ্গে আপনার অ্যাপয়েন্টমেন্ট বুক হয়েছে। সিরিয়াল নম্বর হাতের কাছে রাখুন — রোগীদের সিরিয়াল অনুযায়ী দেখা হয়।
+              </p>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed #0f766e;border-radius:14px;margin:0 0 20px;">
+                <tr>
+                  <td align="center" style="padding:18px;">
+                    <p style="margin:0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#475569;">আপনার সিরিয়াল</p>
+                    <p style="margin:4px 0;font-size:44px;font-weight:bold;color:#0f766e;">#<%= tokenNumber %></p>
+                    <p style="margin:0;font-family:monospace;font-size:14px;color:#334155;"><%= tokenCode %></p>
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 20px;">
+                <tr>
+                  <td style="padding:6px 0;color:#64748b;width:40%;">ডাক্তার</td>
+                  <td style="padding:6px 0;font-weight:bold;"><%= doctorName %><% if (doctorDesignation) { %> · <%= doctorDesignation %><% } %></td>
+                </tr>
+                <tr>
+                  <td style="padding:6px 0;color:#64748b;">আনুমানিক সময়</td>
+                  <td style="padding:6px 0;font-weight:bold;"><%= appointmentTime %></td>
+                </tr>
+                <% if (typeof sessionTime !== 'undefined' && sessionTime) { %>
+                <tr>
+                  <td style="padding:6px 0;color:#64748b;">ডাক্তারের সেশন</td>
+                  <td style="padding:6px 0;font-weight:bold;"><%= sessionTime %></td>
+                </tr>
+                <% } %>
+                <tr>
+                  <td style="padding:6px 0;color:#64748b;">পেমেন্ট</td>
+                  <td style="padding:6px 0;font-weight:bold;color:<%= isPaid ? '#047857' : '#b45309' %>;">
+                    <%= isPaid ? 'Paid' : 'Not paid yet — please pay before your appointment' %>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:6px 0;color:#64748b;">ফি</td>
+                  <td style="padding:6px 0;font-weight:bold;">৳<%= Number(amount).toFixed(2) %></td>
+                </tr>
+              </table>
+              <% if (typeof hasInvoice !== 'undefined' && hasInvoice) { %>
+              <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#334155;">
+                📎 আপনার ইনভয়েস এই ইমেইলের সঙ্গে PDF হিসেবে সংযুক্ত।
+              </p>
+              <% } %>
+
+              <p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#334155;">
+                <strong><%= startTime %></strong>-এর কয়েক মিনিট আগে ক্লিনিকে আসুন — ডাক্তার সিরিয়াল অনুযায়ী রোগী দেখেন, তাই দীর্ঘ অপেক্ষা নেই।
+                <% if (!isPaid) { %>অপরিশোধিত অ্যাপয়েন্টমেন্ট নির্ধারিত সময় পেরিয়ে গেলে নিজে থেকেই বাতিল হয়।<% } %>
+              </p>
+
+              <p style="margin:0 0 8px;" align="center">
+                <a href="<%= appointmentsUrl %>" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;font-size:14px;">আমার অ্যাপয়েন্টমেন্ট দেখুন</a>
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#f8fafc;padding:16px 28px;font-size:12px;color:#64748b;">
+              পরিকল্পনা বদলেছে? ড্যাশবোর্ড থেকে বাতিল করতে পারেন। জরুরি চিকিৎসার জন্য ৯৯৯-এ কল করুন।
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

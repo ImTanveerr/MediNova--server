@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>অ্যাপয়েন্টমেন্ট বাতিল</title>
+</head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="background:#b91c1c;padding:24px 28px;color:#ffffff;">
+              <p style="margin:0;font-size:14px;opacity:0.85;">MediNova</p>
+              <h1 style="margin:6px 0 0;font-size:22px;">আপনার অ্যাপয়েন্টমেন্ট বাতিল হয়েছে</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;font-size:15px;line-height:1.5;">
+              <p style="margin:0 0 16px;">প্রিয় <%= patientName %>,</p>
+              <p style="margin:0 0 16px;">
+                <strong><%= appointmentTime %></strong>-এ <strong><%= doctorName %></strong>-এর সঙ্গে আপনার অ্যাপয়েন্টমেন্ট
+                <% if (tokenCode) { %>(সিরিয়াল <strong>#<%= tokenNumber %></strong>, <span style="font-family:monospace;"><%= tokenCode %></span>)<% } %>
+                <%= ({ 'the patient': 'রোগী', 'the doctor': 'ডাক্তার', 'the clinic': 'ক্লিনিক' })[cancelledBy] || cancelledBy %> বাতিল করেছেন।
+              </p>
+              <% if (wasPaid) { %>
+              <p style="margin:0 0 16px;">আপনি এই অ্যাপয়েন্টমেন্টের টাকা পরিশোধ করেছিলেন। টাকা ফেরত বা নতুন সময়ের বিষয়ে আমাদের দল আপনার সঙ্গে যোগাযোগ করবে।</p>
+              <% } %>
+              <p style="margin:0 0 20px;">যেকোনো সময় অন্য একটি সময় বুক করতে পারেন।</p>
+              <p style="margin:0;" align="center">
+                <a href="<%= bookUrl %>" style="display:inline-block;background:#0f766e;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold;font-size:14px;">আরেকটি অ্যাপয়েন্টমেন্ট বুক করুন</a>
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
