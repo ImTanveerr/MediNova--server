@@ -1,4 +1,5 @@
 import status from "http-status";
+import { isSessionOnLeave } from "../leave/leave.utils";
 import { v7 as uuidv7 } from "uuid";
 import { Prisma } from "../../../generated/prisma/client";
 import { AppointmentStatus, PaymentStatus } from "../../../generated/prisma/enums";
@@ -172,6 +173,11 @@ const getMyAppointments = async (user: IRequestUser) => {
             },
             orderBy: [{ sessionStart: "desc" }, { tokenNumber: "asc" }],
         });
+        // Flag upcoming visits that fall on a doctor's leave day, so the patient is asked to move them.
+        const upcoming = appointments.filter((a) => a.status === AppointmentStatus.SCHEDULED && a.sessionStart > new Date());
+        const onLeave = new Set<string>();
+        for (const a of upcoming) if (await isSessionOnLeave(a.doctorId, a.sessionStart)) onLeave.add(a.id);
+        return appointments.map((a) => ({ ...a, doctorOnLeave: onLeave.has(a.id) }));
     } else if (doctorData) {
         appointments = await prisma.appointment.findMany({
             where: {
@@ -253,11 +259,18 @@ const getAllAppointments = async () => {
     return appointments;
 }
 
-const bookAppointmentWithPayLater = async (payload : IBookAppointmentPayload, user : IRequestUser) => {
-    const { patientData, doctorData, session, familyMemberId } = await prepareBooking(payload, user);
-
+/**
+ * Books the next free serial in a session, to be paid at the clinic, and sends the confirmation.
+ * Used by pay-later booking and by the waitlist (when a serial frees up).
+ */
+export const bookPayLaterSerial = async (
+    patientId: string,
+    doctorData: { id: string; appointmentFee: number },
+    session: ISessionWindow,
+    familyMemberId: string | null,
+) => {
     const result = await withTokenRetry(() => prisma.$transaction(async (tx) => {
-        const appointmentData = await createAppointmentWithSerial(tx, doctorData.id, patientData.id, session, familyMemberId);
+        const appointmentData = await createAppointmentWithSerial(tx, doctorData.id, patientId, session, familyMemberId);
 
         const transactionId = String(uuidv7());
 
@@ -281,6 +294,11 @@ const bookAppointmentWithPayLater = async (payload : IBookAppointmentPayload, us
     await onAppointmentBooked(result.appointment.id, "PAY_LATER");
 
     return result;
+}
+
+const bookAppointmentWithPayLater = async (payload : IBookAppointmentPayload, user : IRequestUser) => {
+    const { patientData, doctorData, session, familyMemberId } = await prepareBooking(payload, user);
+    return bookPayLaterSerial(patientData.id, doctorData, session, familyMemberId);
 }  
 
 const initiatePayment = async (appointmentId: string, user : IRequestUser) => {

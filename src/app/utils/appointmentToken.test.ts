@@ -42,7 +42,7 @@ describe("free serials", () => {
 
 describe("assignSerial", () => {
     const txWith = (taken: number[]) =>
-        ({ appointment: { findMany: vi.fn().mockResolvedValue(taken.map((tokenNumber) => ({ tokenNumber }))) } }) as unknown as Prisma.TransactionClient;
+        ({ $queryRaw: vi.fn().mockResolvedValue([{ locked: "" }]), appointment: { findMany: vi.fn().mockResolvedValue(taken.map((tokenNumber) => ({ tokenNumber }))) } }) as unknown as Prisma.TransactionClient;
 
     it("gives the lowest free serial with its expected time and a readable code", async () => {
         vi.useFakeTimers({ now: beforeSession });

@@ -1,7 +1,7 @@
 import { NotificationLevel, NotificationType } from "../../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { NotificationService } from "./notification.service";
-import { LINKS, when, dr, safely } from "./notification.events.shared";
+import { LINKS, when, dr, safely, whenBn, drBn, bnNum } from "./notification.events.shared";
 
 /** Prescription and review events → notifications. */
 export const onPrescriptionIssued = (prescriptionId: string, updated: boolean) =>
@@ -18,6 +18,10 @@ export const onPrescriptionIssued = (prescriptionId: string, updated: boolean) =
             title: updated ? "Prescription updated" : "New prescription",
             message: `${dr(rx.doctor.name)} ${updated ? "updated" : "wrote"} your prescription. Follow-up: ${when(rx.followUpDate).split(" · ")[0]}.`,
             link: LINKS.patientPrescriptions,
+            bn: {
+                title: updated ? "প্রেসক্রিপশন হালনাগাদ হয়েছে" : "নতুন প্রেসক্রিপশন",
+                message: `${drBn(rx.doctor.name)} আপনার প্রেসক্রিপশন ${updated ? "হালনাগাদ করেছেন" : "লিখেছেন"}। ফলো-আপ: ${whenBn(rx.followUpDate).split(" · ")[0]}।`,
+            },
         });
     });
 
@@ -36,6 +40,10 @@ export const onReviewReceived = (reviewId: string) =>
             title: `New ${review.rating}★ review`,
             message: `${review.patient.name}${comment ? `: “${comment.length > 120 ? `${comment.slice(0, 117)}…` : comment}”` : " rated your consultation."}`,
             link: LINKS.doctorReviews,
+            bn: {
+                title: `নতুন ${bnNum(review.rating)}★ রিভিউ`,
+                message: `${review.patient.name}${comment ? `: “${comment.length > 120 ? `${comment.slice(0, 117)}…` : comment}”` : " আপনার পরামর্শের রেটিং দিয়েছেন।"}`,
+            },
         });
     });
 
@@ -54,5 +62,6 @@ export const onReviewReplied = (reviewId: string) =>
             title: `${dr(review.doctor.name)} replied to your review`,
             message: "Open My Reviews to read the reply.",
             link: LINKS.patientReviews,
+            bn: { title: `${drBn(review.doctor.name)} আপনার রিভিউর উত্তর দিয়েছেন`, message: "উত্তর পড়তে \"আমার রিভিউ\" খুলুন।" },
         });
     });

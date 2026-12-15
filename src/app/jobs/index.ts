@@ -1,10 +1,13 @@
 import crypto from "crypto";
 import cron, { ScheduledTask } from "node-cron";
+import { purgeOldIdempotencyKeys } from "../middleware/idempotent";
 import { logger, requestContext } from "../lib/logger";
 import { prisma } from "../lib/prisma";
 import { AppointmentService } from "../modules/appointment/appointment.service";
 import { sendDueReminders } from "../modules/notification/notification.events";
 import { NotificationService } from "../modules/notification/notification.service";
+import { FollowUpService } from "../modules/prescription/prescription.followup.service";
+import { WaitlistService } from "../modules/waitlist/waitlist.service";
 
 /**
  * Scheduled background jobs.
@@ -56,6 +59,24 @@ const JOBS: { name: string; schedule: string; work: () => Promise<void> }[] = [
         name: "purge-old-notifications",
         schedule: "30 3 * * *",
         work: () => NotificationService.purgeOldNotifications().then(() => undefined),
+    },
+    {
+        // Every 15 minutes: waitlist entries for sessions that have started are closed.
+        name: "expire-waitlist",
+        schedule: "*/15 * * * *",
+        work: () => WaitlistService.expirePast(),
+    },
+    {
+        // Daily at 09:00 server time: remind patients to book follow-ups due within two days.
+        name: "follow-up-reminders",
+        schedule: "0 9 * * *",
+        work: () => FollowUpService.sendFollowUpReminders(),
+    },
+    {
+        // Daily at 03:45 server time: forget double-click protection keys older than a day.
+        name: "purge-idempotency-keys",
+        schedule: "45 3 * * *",
+        work: () => purgeOldIdempotencyKeys().then(() => undefined),
     },
 ];
 

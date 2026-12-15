@@ -1,4 +1,5 @@
 import status from "http-status";
+import { isOnLeave, leaveDaysFor } from "../leave/leave.utils";
 import { AppointmentStatus, UserStatus, Weekday } from "../../../generated/prisma/enums";
 import AppError from "../../errors/AppError";
 import { IRequestUser } from "../../interfaces/requestUser.interface";
@@ -246,9 +247,13 @@ const getDoctorSessions = async (doctorId: string) => {
     const now = new Date();
     const today = localDateKey(now);
 
+    // Days the doctor is on leave offer no sessions.
+    const leaveDays = await leaveDaysFor(doctor.id, today, addDaysToKey(today, settings.bookingWindowDays - 1));
+
     const sessions: ISessionWindow[] = [];
     for (let day = 0; day < settings.bookingWindowDays; day++) {
         const dateKey = addDaysToKey(today, day);
+        if (leaveDays.has(dateKey)) continue;
         const weekday = weekdayOfKey(dateKey);
         for (const slot of sortSlots(doctor.availabilities.filter((s) => s.dayOfWeek === weekday))) {
             const session = buildSession(dateKey, slot, settings);
@@ -296,6 +301,10 @@ const resolveBookableSession = async (doctorId: string, date: string, startTime:
 
     if (date < today || date > lastDay) {
         throw new AppError(status.BAD_REQUEST, `You can book from today up to ${settings.bookingWindowDays} days ahead.`);
+    }
+
+    if (await isOnLeave(doctor.id, date)) {
+        throw new AppError(status.BAD_REQUEST, "The doctor is on leave that day. Please pick another session.");
     }
 
     const weekday = weekdayOfKey(date);
