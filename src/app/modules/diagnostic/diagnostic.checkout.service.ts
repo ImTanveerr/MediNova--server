@@ -11,6 +11,7 @@ import { emailTestInvoice } from "./diagnostic.utils";
 import { toStripeAmount, PATIENT_PAGE } from "./diagnostic.service.shared";
 import { syncTestPayment, expireCheckout } from "./diagnostic.prescribing";
 import { logger } from "../../lib/logger";
+import { bnNum, moneyBn } from "../notification/notification.events.shared";
 
 /** Paying for tests with Stripe: checkout, webhook fulfilment, success-page check. */
 /** POST /diagnostics/my-tests/:prescriptionId/checkout — a Stripe Checkout link for this prescription's tests. */
@@ -134,6 +135,7 @@ export const fulfillCheckout = async (session: any, eventId: string | null) => {
                 title: "Refund needed",
                 message: "A patient paid for lab tests by card that were already paid or refunded. Refund the card payment in Stripe.",
                 link: "/admin/dashboard/diagnostics-management",
+                bn: { title: "রিফান্ড দরকার", message: "একজন রোগী আগেই পরিশোধিত বা রিফান্ড হওয়া ল্যাব পরীক্ষার জন্য কার্ডে টাকা দিয়েছেন। Stripe-এ কার্ড পেমেন্টটি রিফান্ড করুন।" },
             });
             return { message: "Paid twice — flagged for refund" };
         }
@@ -152,6 +154,10 @@ export const fulfillCheckout = async (session: any, eventId: string | null) => {
             title: "Test payment received",
             message: `We received BDT ${payment.amount.toLocaleString("en-US")} for ${payment.prescription._count.tests} test(s). Show your prescription at the lab.`,
             link: PATIENT_PAGE,
+            bn: {
+                title: "পরীক্ষার পেমেন্ট পাওয়া গেছে",
+                message: `${bnNum(payment.prescription._count.tests)}টি পরীক্ষার জন্য ${moneyBn(payment.amount)} পাওয়া গেছে। ল্যাবে প্রেসক্রিপশন দেখান।`,
+            },
         });
     }
     logger.info(`Diagnostic payment ${paymentId} recorded`);

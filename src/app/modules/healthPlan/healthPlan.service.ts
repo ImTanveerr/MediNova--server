@@ -129,12 +129,14 @@ const requestPlan = async (user: IRequestUser, planId: string, input: { phone: s
             title: `Request received — ${plan.name}`,
             message: "The clinic will call you to fix a date. You'll see updates here.",
             link: "/dashboard/health-plans",
+            bn: { title: `অনুরোধ পাওয়া গেছে — ${plan.name}`, message: "তারিখ ঠিক করতে ক্লিনিক আপনাকে ফোন করবে। আপডেট এখানে দেখবেন।" },
         }),
         NotificationService.notifyAdmins({
             type: NotificationType.HEALTH_PLAN,
             title: `New health plan request — ${plan.name}`,
             message: `${patient.name} (${input.phone})${input.preferredDate ? ` would like ${input.preferredDate}` : ""}.`,
             link: "/admin/dashboard/health-plan-requests",
+            bn: { title: `নতুন হেলথ প্ল্যান অনুরোধ — ${plan.name}`, message: `${patient.name} (${input.phone})${input.preferredDate ? ` — পছন্দের তারিখ ${input.preferredDate}` : ""}।` },
         }),
     ]);
     return request;
@@ -161,6 +163,13 @@ const cancelMyRequest = async (user: IRequestUser, id: string) => {
 const getRequests = (query: { status?: string }) => {
     const statusFilter = Object.values(PlanRequestStatus).includes(query.status as PlanRequestStatus) ? (query.status as PlanRequestStatus) : undefined;
     return prisma.healthPlanRequest.findMany({ where: statusFilter ? { status: statusFilter } : {}, include: requestInclude, orderBy: { createdAt: "desc" }, take: 500 });
+};
+
+const STATUS_BN: Partial<Record<PlanRequestStatus, { label: string; message: string }>> = {
+    CONTACTED: { label: "যোগাযোগ হয়েছে", message: "আপনার প্ল্যান নিয়ে ক্লিনিক যোগাযোগ করেছে।" },
+    SCHEDULED: { label: "তারিখ ঠিক হয়েছে", message: "আপনার প্ল্যানের তারিখ ঠিক হয়েছে।" },
+    COMPLETED: { label: "সম্পন্ন", message: "আপনার প্ল্যান সম্পন্ন। রিপোর্ট হেলথ রেকর্ডে দেখা যাবে।" },
+    CANCELLED: { label: "বাতিল", message: "আপনার প্ল্যানের অনুরোধ বাতিল হয়েছে।" },
 };
 
 const STATUS_MESSAGE: Partial<Record<PlanRequestStatus, string>> = {
@@ -190,6 +199,10 @@ const updateRequest = async (id: string, input: { status: PlanRequestStatus; adm
             title: `${existing.plan.name}: ${input.status.charAt(0) + input.status.slice(1).toLowerCase()}`,
             message: input.adminNote ? `${message} ${input.adminNote}` : message,
             link: "/dashboard/health-plans",
+            bn: STATUS_BN[input.status] && {
+                title: `${existing.plan.name}: ${STATUS_BN[input.status]!.label}`,
+                message: input.adminNote ? `${STATUS_BN[input.status]!.message} ${input.adminNote}` : STATUS_BN[input.status]!.message,
+            },
         });
     }
     return updated;

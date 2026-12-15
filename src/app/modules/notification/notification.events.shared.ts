@@ -82,4 +82,38 @@ export const doctorNewBooking = (a: LoadedAppointment): INotificationInput => ({
     title: `New booking — ${serialLabel(a)}`,
     message: `${a.patient.name} booked ${serialLabel(a)} for ${when(a.expectedTime)}.`,
     link: LINKS.doctorQueue,
+    bn: {
+        title: `নতুন বুকিং — ${serialLabelBn(a)}`,
+        message: `${a.patient.name} ${whenBn(a.expectedTime)}-এর জন্য ${serialLabelBn(a)} বুক করেছেন।`,
+    },
 });
+
+// ------------------------------------------------------------------ Bangla versions of the helpers
+
+/** Bangla digits: 7 → ৭. */
+export const bnNum = (value: number | string) => String(value).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
+
+/** "সন্ধ্যা ৬:৪০" in clinic time (Bangla names the part of the day instead of AM/PM). */
+export const timeOnlyBn = (date: Date) => {
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, hour: "numeric", minute: "2-digit", hourCycle: "h23" }).formatToParts(date);
+    const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
+    const minute = parts.find((p) => p.type === "minute")?.value ?? "00";
+    const period = hour < 5 ? "রাত" : hour < 12 ? "সকাল" : hour < 15 ? "দুপুর" : hour < 18 ? "বিকাল" : hour < 20 ? "সন্ধ্যা" : "রাত";
+    return `${period} ${bnNum(hour % 12 || 12)}:${bnNum(minute)}`;
+};
+
+/** "বুধ, ৯ ডিসে · সন্ধ্যা ৬:৪০" in clinic time. */
+export const whenBn = (date: Date) => {
+    const day = new Intl.DateTimeFormat("bn-BD", { timeZone: APP_TIME_ZONE, weekday: "short", day: "numeric", month: "short" }).format(date);
+    return `${day} · ${timeOnlyBn(date)}`;
+};
+
+/** "ডা. আকরাম হোসেন" (names themselves stay as written). */
+export const drBn = (name: string) => `ডা. ${name.replace(/^dr\.?\s+/i, "")}`;
+
+export const moneyBn = (amount: number) => `৳${bnNum(amount.toLocaleString("en-US"))}`;
+
+export const serialLabelBn = (a: { tokenNumber: number | null; tokenCode: string | null }) => {
+    const serial = serialOf(a);
+    return serial ? `সিরিয়াল #${bnNum(serial)}` : "আপনার অ্যাপয়েন্টমেন্ট";
+};

@@ -4,6 +4,7 @@ import AppError from "../../errors/AppError";
 import { IRequestUser } from "../../interfaces/requestUser.interface";
 import { prisma } from "../../lib/prisma";
 import { NotificationService } from "../notification/notification.service";
+import { bnNum, moneyBn } from "../notification/notification.events.shared";
 
 interface IMedicinePayload {
     name: string;
@@ -144,12 +145,14 @@ const createOrder = async (user: IRequestUser, input: IOrderInput) => {
             title: `Medicine order placed — BDT ${total}`,
             message: "The pharmacy will confirm it shortly. Pay cash when it's delivered.",
             link: "/dashboard/medicine-orders",
+            bn: { title: `ওষুধের অর্ডার দেওয়া হয়েছে — ${moneyBn(total)}`, message: "ফার্মেসি শিগগিরই নিশ্চিত করবে। ডেলিভারির সময় নগদ পরিশোধ করুন।" },
         }),
         NotificationService.notifyAdmins({
             type: NotificationType.MEDICINE,
             title: "New medicine order",
             message: `${patient.name}: ${items.length} item(s), BDT ${total}.`,
             link: "/admin/dashboard/medicine-orders",
+            bn: { title: "নতুন ওষুধের অর্ডার", message: `${patient.name}: ${bnNum(items.length)}টি আইটেম, ${moneyBn(total)}।` },
         }),
     ]);
     return order;
@@ -178,6 +181,7 @@ const cancelMyOrder = async (user: IRequestUser, id: string, reason?: string | n
         title: "Medicine order cancelled by patient",
         message: `${updated.patient.name}'s order (BDT ${updated.total}) was cancelled.`,
         link: "/admin/dashboard/medicine-orders",
+        bn: { title: "রোগী ওষুধের অর্ডার বাতিল করেছেন", message: `${updated.patient.name}-এর অর্ডার (${moneyBn(updated.total)}) বাতিল হয়েছে।` },
     });
     return updated;
 };
@@ -194,6 +198,13 @@ const NEXT: Record<MedicineOrderStatus, MedicineOrderStatus[]> = {
     OUT_FOR_DELIVERY: [MedicineOrderStatus.DELIVERED, MedicineOrderStatus.CANCELLED],
     DELIVERED: [],
     CANCELLED: [],
+};
+
+const PATIENT_MESSAGE_BN: Partial<Record<MedicineOrderStatus, { title: string; message: string }>> = {
+    CONFIRMED: { title: "ওষুধের অর্ডার নিশ্চিত", message: "ফার্মেসি আপনার অর্ডার প্যাক করছে।" },
+    OUT_FOR_DELIVERY: { title: "ওষুধের অর্ডার পথে", message: "ডেলিভারির জন্য নগদ টাকা তৈরি রাখুন।" },
+    DELIVERED: { title: "ওষুধের অর্ডার পৌঁছেছে", message: "আপনার অর্ডার পৌঁছে গেছে। দ্রুত সুস্থ হয়ে উঠুন!" },
+    CANCELLED: { title: "ওষুধের অর্ডার বাতিল", message: "ফার্মেসি আপনার অর্ডার বাতিল করেছে।" },
 };
 
 const PATIENT_MESSAGE: Partial<Record<MedicineOrderStatus, { title: string; message: string }>> = {
@@ -230,6 +241,13 @@ const updateOrderStatus = async (id: string, input: { status: MedicineOrderStatu
             title: note.title,
             message: input.status === MedicineOrderStatus.CANCELLED ? `${note.message} Reason: ${input.cancelReason}` : note.message,
             link: "/dashboard/medicine-orders",
+            bn: PATIENT_MESSAGE_BN[input.status] && {
+                title: PATIENT_MESSAGE_BN[input.status]!.title,
+                message:
+                    input.status === MedicineOrderStatus.CANCELLED
+                        ? `${PATIENT_MESSAGE_BN[input.status]!.message} কারণ: ${input.cancelReason}`
+                        : PATIENT_MESSAGE_BN[input.status]!.message,
+            },
         });
     }
     return updated;
