@@ -1,4 +1,5 @@
 import status from "http-status";
+import { ADMIN_PROFILE_ROLES } from "../../utils/roles";
 import { Role, UserStatus } from "../../../generated/prisma/enums";
 import AppError from "../../errors/AppError";
 import { IRequestUser } from "../../interfaces/requestUser.interface";
@@ -188,6 +189,11 @@ const changeUserRole = async (user : IRequestUser, payload : IChangeUserRolePayl
 
     if(selfRoleChange){
         throw new AppError(status.BAD_REQUEST, "You cannot change your own role");
+    }
+
+    // Doctor and patient accounts have their own profiles, so only admin/staff roles can be swapped.
+    if (!(ADMIN_PROFILE_ROLES as readonly string[]).includes(role)) {
+        throw new AppError(status.BAD_REQUEST, "Pick an admin or staff role.");
     }
 
     if(userToChangeRole.role === Role.DOCTOR || userToChangeRole.role === Role.PATIENT){

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { audit } from "../../middleware/audit";
 import { Role } from "../../../generated/prisma/enums";
 import { checkAuth } from "../../middleware/checkAuth";
 import { validateRequest } from "../../middleware/validateRequest";
@@ -11,7 +12,7 @@ const router = Router();
 router.get("/settings", AvailabilityController.getSettings);
 router.patch(
     "/settings",
-    checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+    checkAuth(Role.ADMIN, Role.SUPER_ADMIN), audit("settings.update", "clinicSettings"),
     validateRequest(AvailabilityValidation.updateClinicSettingsZodSchema),
     AvailabilityController.updateSettings,
 );
@@ -20,7 +21,7 @@ router.patch(
 router.get("/my", checkAuth(Role.DOCTOR), AvailabilityController.getMyAvailability);
 router.put(
     "/my",
-    checkAuth(Role.DOCTOR),
+    checkAuth(Role.DOCTOR), audit("availability.replace", "doctorAvailability"),
     validateRequest(AvailabilityValidation.replaceMyAvailabilityZodSchema),
     AvailabilityController.replaceMyAvailability,
 );

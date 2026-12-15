@@ -1,5 +1,5 @@
 import status from "http-status";
-import { Role } from "../../../generated/prisma/enums";
+import { isHospitalStaff } from "../../utils/roles";
 import { deleteFileFromCloudinary, getSignedPdfViewUrl, parseCloudinaryUrl, uploadPdfToCloudinary } from "../../config/cloudinary.config";
 import AppError from "../../errors/AppError";
 import { IRequestUser } from "../../interfaces/requestUser.interface";
@@ -9,7 +9,7 @@ import { buildPrescriptionPdf, PRESCRIPTION_DESIGN } from "./prescription.utils"
 /** Signed link to view a prescription PDF. */
 /**
  * A short-lived link that opens the prescription PDF (stored on Cloudinary) in the browser.
- * Allowed: the patient it was written for, the doctor who wrote it, and admins.
+ * Allowed: the patient it was written for, the doctor who wrote it, admins and pharmacists.
  */
 export const getPrescriptionViewUrl = async (user: IRequestUser, prescriptionId: string) => {
     const prescription = await prisma.prescription.findUnique({
@@ -17,7 +17,7 @@ export const getPrescriptionViewUrl = async (user: IRequestUser, prescriptionId:
         include: { patient: { select: { email: true } }, doctor: { select: { email: true } } },
     });
 
-    const isAdmin = user.role === Role.ADMIN || user.role === Role.SUPER_ADMIN;
+    const isAdmin = isHospitalStaff(user.role);
     const isOwner = prescription && (prescription.patient.email === user.email || prescription.doctor.email === user.email);
     if (!prescription || (!isAdmin && !isOwner)) {
         throw new AppError(status.NOT_FOUND, "Prescription not found");

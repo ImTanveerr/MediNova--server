@@ -1,4 +1,5 @@
 import express from 'express';
+import { audit } from "../../middleware/audit";
 import { Role } from '../../../generated/prisma/enums';
 import { checkAuth } from '../../middleware/checkAuth';
 import { validateRequest } from '../../middleware/validateRequest';
@@ -23,8 +24,8 @@ router.get('/my-summary', checkAuth(Role.DOCTOR), ReviewController.getMyRatingSu
 router.get('/doctors/:doctorId/summary', ReviewController.getDoctorRatingSummary);
 
 // Doctors answer reviews about them (one reply per review; PUT again to edit it).
-router.put('/:id/reply', checkAuth(Role.DOCTOR), validateRequest(ReviewValidation.replyZodSchema), ReviewController.replyToReview);
-router.delete('/:id/reply', checkAuth(Role.DOCTOR), ReviewController.deleteReply);
+router.put('/:id/reply', checkAuth(Role.DOCTOR), audit("review.reply", "review"), validateRequest(ReviewValidation.replyZodSchema), ReviewController.replyToReview);
+router.delete('/:id/reply', checkAuth(Role.DOCTOR), audit("review.replyDelete", "review"), ReviewController.deleteReply);
 
 router.patch('/:id', checkAuth(Role.PATIENT), validateRequest(ReviewValidation.updateReviewZodSchema), ReviewController.updateReview);
 

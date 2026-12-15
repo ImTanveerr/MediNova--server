@@ -1,4 +1,5 @@
 import status from "http-status";
+import { isHospitalStaff } from "../../utils/roles";
 import Stripe from "stripe";
 import { DiagnosticTestStatus, NotificationLevel, NotificationType, PaymentMethod, PaymentStatus, Role } from "../../../generated/prisma/enums";
 import { deleteFileFromCloudinary, getStoredFileViewUrl } from "../../config/cloudinary.config";
@@ -12,6 +13,7 @@ import { DiagnosticService } from "./diagnostic.service";
 import { ILabResult, countOutOfRange, readResults } from "./diagnostic.results";
 import { buildTestInvoicePdf, emailTestInvoice } from "./diagnostic.utils";
 import { Prisma } from "../../../generated/prisma/client";
+import { bnNum, moneyBn } from "../notification/notification.events.shared";
 
 /*
  * After prescribing: the public price list, payments at the counter, refunds, invoices, and the
@@ -19,10 +21,17 @@ import { Prisma } from "../../../generated/prisma/client";
  */
 
 const PATIENT_PAGE = "/dashboard/diagnostics";
-const isAdmin = (user: IRequestUser) => user.role === Role.ADMIN || user.role === Role.SUPER_ADMIN;
+/** Hospital staff the route let through (admins, the lab, the front desk) see every order. */
+const isAdmin = (user: IRequestUser) => isHospitalStaff(user.role);
 
-const notifyPatient = (userId: string, title: string, message: string, level: NotificationLevel = NotificationLevel.INFO, type: NotificationType = NotificationType.DIAGNOSTIC) =>
-    NotificationService.notify({ userId, type, level, title, message, link: PATIENT_PAGE });
+const notifyPatient = (
+    userId: string,
+    title: string,
+    message: string,
+    level: NotificationLevel = NotificationLevel.INFO,
+    type: NotificationType = NotificationType.DIAGNOSTIC,
+    bn?: { title: string; message: string },
+) => NotificationService.notify({ userId, type, level, title, message, link: PATIENT_PAGE, bn });
 
 // ---------------------------------------------------------------- public
 
@@ -91,7 +100,10 @@ const recordCashPayment = async (prescriptionId: string, admin: IRequestUser, no
         throw new AppError(status.CONFLICT, "The payment changed while you were recording it. Refresh and check again.");
     }
 
-    await notifyPatient(payment.patient.userId, "Test payment received", `We received ${fmtMoney(payment.amount)} in cash for your tests.`, NotificationLevel.SUCCESS, NotificationType.PAYMENT);
+    await notifyPatient(payment.patient.userId, "Test payment received", `We received ${fmtMoney(payment.amount)} in cash for your tests.`, NotificationLevel.SUCCESS, NotificationType.PAYMENT, {
+        title: "পরীক্ষার পেমেন্ট পাওয়া গেছে",
+        message: `আপনার পরীক্ষার জন্য নগদ ${moneyBn(payment.amount)} পাওয়া গেছে।`,
+    });
     const emailed = await emailTestInvoice(prescriptionId);
     return { emailed };
 };
@@ -145,6 +157,10 @@ const refundPayment = async (prescriptionId: string, admin: IRequestUser, reason
         `${fmtMoney(payment.amount)} for your tests was refunded${payment.method === PaymentMethod.CARD ? " to your card" : ""}.`,
         NotificationLevel.INFO,
         NotificationType.REFUND,
+        {
+            title: "পরীক্ষার পেমেন্ট ফেরত দেওয়া হয়েছে",
+            message: `আপনার পরীক্ষার ${moneyBn(payment.amount)}${payment.method === PaymentMethod.CARD ? " আপনার কার্ডে" : ""} ফেরত দেওয়া হয়েছে।`,
+        },
     );
     const emailed = await emailTestInvoice(prescriptionId);
     return { emailed };
@@ -223,7 +239,10 @@ const setTestStatus = async (testId: string, next: "ORDERED" | "SAMPLE_COLLECTED
         data: { status: next, sampleCollectedAt: next === DiagnosticTestStatus.SAMPLE_COLLECTED ? new Date() : null },
     });
     if (next === DiagnosticTestStatus.SAMPLE_COLLECTED) {
-        await notifyPatient(test.prescription.patient.userId, "Sample collected", `Your sample for ${test.name} was collected. We'll let you know when the report is ready.`);
+        await notifyPatient(test.prescription.patient.userId, "Sample collected", `Your sample for ${test.name} was collected. We'll let you know when the report is ready.`, undefined, undefined, {
+            title: "নমুনা সংগ্রহ হয়েছে",
+            message: `${test.name}-এর জন্য আপনার নমুনা নেওয়া হয়েছে। রিপোর্ট তৈরি হলে জানানো হবে।`,
+        });
     }
     return updated;
 };
@@ -252,7 +271,10 @@ const uploadReport = async (testId: string, file: { path: string; originalname: 
         if (test.reportUrl && test.reportUrl !== file.path) {
             await deleteFileFromCloudinary(test.reportUrl).catch(() => undefined);
         }
-        await notifyPatient(test.prescription.patient.userId, "Test report ready", `Your ${test.name} report is ready to view.`, NotificationLevel.SUCCESS);
+        await notifyPatient(test.prescription.patient.userId, "Test report ready", `Your ${test.name} report is ready to view.`, NotificationLevel.SUCCESS, undefined, {
+            title: "পরীক্ষার রিপোর্ট তৈরি",
+            message: `আপনার ${test.name} রিপোর্ট দেখার জন্য তৈরি।`,
+        });
         return updated;
     } catch (error) {
         // Don't leave the uploaded file behind when it couldn't be attached.
@@ -305,6 +327,13 @@ const saveResults = async (testId: string, results: ILabResult[]) => {
                 ? `Your ${test.name} results are ready. ${outOfRange} value${outOfRange > 1 ? "s are" : " is"} outside the normal range; please discuss them with your doctor.`
                 : `Your ${test.name} results are ready to view.`,
             NotificationLevel.SUCCESS,
+            undefined,
+            {
+                title: "পরীক্ষার ফল তৈরি",
+                message: outOfRange
+                    ? `আপনার ${test.name}-এর ফল তৈরি। ${bnNum(outOfRange)}টি মান স্বাভাবিক সীমার বাইরে; ডাক্তারের সঙ্গে আলোচনা করুন।`
+                    : `আপনার ${test.name}-এর ফল দেখার জন্য তৈরি।`,
+            },
         );
     }
     return updated;

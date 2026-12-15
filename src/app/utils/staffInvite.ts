@@ -25,5 +25,14 @@ export const staffInvites = {
     clear: (email: string) => void invites.delete(key(email)),
 };
 
-export const roleLabel = (role: Role) =>
-    role === Role.DOCTOR ? "Doctor" : role === Role.SUPER_ADMIN ? "Super admin" : "Admin";
+const ROLE_LABELS: Record<Role, string> = {
+    SUPER_ADMIN: "Super admin",
+    ADMIN: "Admin",
+    DOCTOR: "Doctor",
+    PATIENT: "Patient",
+    RECEPTIONIST: "Receptionist",
+    NURSE: "Nurse",
+    LAB_TECHNICIAN: "Lab technician",
+    PHARMACIST: "Pharmacist",
+};
+export const roleLabel = (role: Role) => ROLE_LABELS[role];
