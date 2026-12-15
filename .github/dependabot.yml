@@ -1,0 +1,23 @@
+# Dependabot opens a pull request when a package or a GitHub Action needs an update.
+# Security fixes come as soon as they're published; ordinary updates are grouped into one weekly
+# pull request so they're easy to review. Nothing merges by itself.
+version: 2
+updates:
+  - package-ecosystem: npm # pnpm projects use the npm ecosystem
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Dhaka
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    labels: [dependencies]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Asia/Dhaka
+    labels: [dependencies]
