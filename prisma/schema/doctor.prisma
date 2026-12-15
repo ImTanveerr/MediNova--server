@@ -31,8 +31,10 @@ model Doctor {
   prescriptions   Prescription[]
   reviews         Review[]
   availabilities  DoctorAvailability[]
+  leaves          DoctorLeave[]
+  waitlistEntries WaitlistEntry[]
+  admissions      Admission[]
 
-  @@index([email], name: "idx_doctor_email")
   @@index([isDeleted], name: "idx_doctor_isDeleted")
   @@map("doctor")
 }

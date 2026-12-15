@@ -6,6 +6,11 @@ model User {
   role               Role       @default(PATIENT)
   status             UserStatus @default(ACTIVE)
   needPasswordChange Boolean    @default(false)
+  // Sign-in lockout: failed password attempts in a row, and when a lock (if any) ends.
+  failedLoginCount   Int        @default(0)
+  lockedUntil        DateTime?
+  /// "en" or "bn": the language of this person's emails, texts and alerts (set by the site's language switch).
+  language           String    @default("en")
   isDeleted          Boolean    @default(false)
   deletedAt          DateTime?
   image              String?

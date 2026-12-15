@@ -24,8 +24,9 @@ model Patient {
   healthPlanRequests HealthPlanRequest[]
   medicineOrders     MedicineOrder[]
   familyMembers      FamilyMember[]
+  waitlistEntries    WaitlistEntry[]
+  admissions         Admission[]
 
-  @@index([email], name: "idx_patient_email")
   @@index([isDeleted], name: "idx_patient_isDeleted")
   @@map("patient")
 }

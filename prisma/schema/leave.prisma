@@ -1,0 +1,15 @@
+// Days a doctor is away. Their sessions on these days can't be booked, and patients already
+// booked are told and can move their visit for free. Whole days in clinic time (Asia/Dhaka).
+model DoctorLeave {
+  id          String   @id @default(uuid(7))
+  doctorId    String
+  doctor      Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date
+  reason      String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([doctorId, startDate])
+  @@map("doctor_leaves")
+}

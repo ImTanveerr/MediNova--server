@@ -3,6 +3,11 @@ enum Role {
   ADMIN
   DOCTOR
   PATIENT
+  // Hospital staff: each sees only their part of the dashboard.
+  RECEPTIONIST
+  NURSE
+  LAB_TECHNICIAN
+  PHARMACIST
 }
 
 enum UserStatus {
