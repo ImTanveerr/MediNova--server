@@ -1,3 +1,8 @@
 # Prisma pulls in an "effect" version with a known ReDoS bug; force the fixed 3.x release.
 overrides:
   effect: "^3.22.1"
+
+# pnpm skips install scripts unless a package is listed here. The embedded PostgreSQL used by
+# `pnpm test:integration` needs its script on Linux (CI) to link its native libraries.
+onlyBuiltDependencies:
+  - "@embedded-postgres/linux-x64"
