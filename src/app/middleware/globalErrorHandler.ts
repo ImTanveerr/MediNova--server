@@ -4,11 +4,12 @@ import status from "http-status";
 import z from "zod";
 import { Prisma } from "../../generated/prisma/client";
 import { envVars } from "../config/env";
-import AppError from "../errorHelpers/AppError";
-import { handlePrismaClientKnownRequestError, handlePrismaClientUnknownError, handlePrismaClientValidationError, handlerPrismaClientInitializationError, handlerPrismaClientRustPanicError } from "../errorHelpers/handlePrismaErrors";
-import { handleZodError } from "../errorHelpers/handleZodError";
+import AppError from "../errors/AppError";
+import { handlePrismaClientKnownRequestError, handlePrismaClientUnknownError, handlePrismaClientValidationError, handlerPrismaClientInitializationError, handlerPrismaClientRustPanicError } from "../errors/handlePrismaErrors";
+import { handleZodError } from "../errors/handleZodError";
 import { TErrorResponse, TErrorSources } from "../interfaces/error.interface";
-import { deleteUploadedFilesFromGlobalErrorHandler } from "../utils/deleteUploadedFilesFromGlobalErrorHandler";
+import { deleteUploadedFilesFromGlobalErrorHandler } from "../errors/deleteUploadedFiles";
+import { logger } from "../lib/logger";
 
 /** A 4xx status carried by a library error (better-auth APIError, Stripe, ...), if any. */
 const getClientErrorStatus = (err: Error): number | null => {
@@ -16,22 +17,14 @@ const getClientErrorStatus = (err: Error): number | null => {
     return typeof code === "number" && code >= 400 && code < 500 ? code : null;
 };
 
-
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const globalErrorHandler = async (err: any, req: Request, res: Response, next: NextFunction) => {
-    if (envVars.NODE_ENV === 'development') {
-        console.log("Error from Global Error Handler", err);
-    }
+    // Expected errors (validation, not found, wrong password, …) are only logged at debug level;
+    // real failures are logged with the request id, so a user's "reference" can be traced.
+    const expected = err instanceof AppError || err instanceof z.ZodError || (err instanceof Error && getClientErrorStatus(err) !== null);
+    if (expected) logger.debug(`Request failed: ${err?.message ?? err}`);
+    else logger.error(`Unhandled error on ${req.method} ${req.originalUrl.split("?")[0]}`, err);
 
-    // if(req.file){
-    //     await deleteFileFromCloudinary(req.file.path)
-    // }
-
-    // if(req.files && Array.isArray(req.files) && req.files.length > 0){
-    //     const imageUrls = req.files.map((file) => file.path);
-    //     await Promise.all(imageUrls.map(url => deleteFileFromCloudinary(url))); 
-    // }
     await deleteUploadedFilesFromGlobalErrorHandler(req);
 
     let errorSources: TErrorSources[] = []
@@ -39,61 +32,21 @@ export const globalErrorHandler = async (err: any, req: Request, res: Response, 
     let message: string = 'Internal Server Error';
     let stack: string | undefined = undefined;
 
-    //Zod Error Patttern
-    /*
-     error.issues; 
-    /* [
-      {
-        expected: 'string',
-        code: 'invalid_type',
-        path: [ 'username' , 'password' ], => username password
-        message: 'Invalid input: expected string'
-      },
-      {
-        expected: 'number',
-        code: 'invalid_type',
-        path: [ 'xp' ],
-        message: 'Invalid input: expected number'
-      }
-    ] 
-    */
-    if(err instanceof Prisma.PrismaClientKnownRequestError){
-        const simplifiedError = handlePrismaClientKnownRequestError(err);
-        statusCode = simplifiedError.statusCode as number
-        message = simplifiedError.message
-        errorSources = [...simplifiedError.errorSources]
-        stack = err.stack;
-    } else if(err instanceof Prisma.PrismaClientUnknownRequestError){
-        const simplifiedError = handlePrismaClientUnknownError(err);
-        statusCode = simplifiedError.statusCode as number
-        message = simplifiedError.message
-        errorSources = [...simplifiedError.errorSources]
-        stack = err.stack;
-    } else if(err instanceof Prisma.PrismaClientValidationError){
-        const simplifiedError = handlePrismaClientValidationError(err)
-        statusCode = simplifiedError.statusCode as number
-        message = simplifiedError.message
-        errorSources = [...simplifiedError.errorSources]
-        stack = err.stack;
-    } else if (err instanceof Prisma.PrismaClientRustPanicError) {
-        const simplifiedError = handlerPrismaClientRustPanicError();
-        statusCode = simplifiedError.statusCode as number
-        message = simplifiedError.message
-        errorSources = [...simplifiedError.errorSources]
-        stack = err.stack;
-    } else if(err instanceof Prisma.PrismaClientInitializationError){
-        const simplifiedError = handlerPrismaClientInitializationError(err);
-        statusCode = simplifiedError.statusCode as number
-        message = simplifiedError.message
-        errorSources = [...simplifiedError.errorSources]
-        stack = err.stack;
-    } else if (err instanceof z.ZodError) {
-        const simplifiedError = handleZodError(err);
-        statusCode = simplifiedError.statusCode as number
-        message = simplifiedError.message
-        errorSources = [...simplifiedError.errorSources]
-        stack = err.stack;
+    // Prisma and Zod errors each have a mapper that returns status, message and field errors.
+    const simplified =
+        err instanceof Prisma.PrismaClientKnownRequestError ? handlePrismaClientKnownRequestError(err) :
+        err instanceof Prisma.PrismaClientUnknownRequestError ? handlePrismaClientUnknownError(err) :
+        err instanceof Prisma.PrismaClientValidationError ? handlePrismaClientValidationError(err) :
+        err instanceof Prisma.PrismaClientRustPanicError ? handlerPrismaClientRustPanicError() :
+        err instanceof Prisma.PrismaClientInitializationError ? handlerPrismaClientInitializationError(err) :
+        err instanceof z.ZodError ? handleZodError(err) :
+        null;
 
+    if (simplified) {
+        statusCode = simplified.statusCode as number;
+        message = simplified.message;
+        errorSources = [...simplified.errorSources];
+        stack = err.stack;
     } else if (err instanceof AppError) {
         statusCode = err.statusCode;
         message = err.message;
@@ -109,23 +62,30 @@ export const globalErrorHandler = async (err: any, req: Request, res: Response, 
         // Errors that carry their own client-error status, e.g. better-auth's APIError
         // (401 wrong password, 403 email not verified) or Stripe request errors.
         statusCode = getClientErrorStatus(err) as number;
-        message = err.message;
+        // Express body-parser errors: give a plain message instead of the parser's internals.
+        const bodyErrorType = (err as unknown as { type?: string }).type;
+        message =
+            bodyErrorType === "entity.too.large" ? "The request is too large." :
+            bodyErrorType === "entity.parse.failed" ? "The request body is not valid JSON." :
+            err.message;
         stack = err.stack;
         errorSources = [
             {
                 path: '',
-                message: err.message
+                message
             }
         ]
     }
     else if (err instanceof Error) {
         statusCode = status.INTERNAL_SERVER_ERROR;
-        message = err.message
+        // Unexpected errors can carry internal details (SQL, file paths, keys): only show them
+        // in development. The full error is logged on the server either way.
+        message = envVars.NODE_ENV === 'development' ? err.message : 'Something went wrong on our side. Please try again.'
         stack = err.stack;
         errorSources = [
             {
                 path: '',
-                message: err.message
+                message
             }
         ]
     }
@@ -137,6 +97,8 @@ export const globalErrorHandler = async (err: any, req: Request, res: Response, 
         errorSources,
         error: envVars.NODE_ENV === 'development' ? err : undefined,
         stack: envVars.NODE_ENV === 'development' ? stack : undefined,
+        // For unexpected failures: a reference the user can quote, matching the server log.
+        requestId: statusCode >= 500 ? res.locals.requestId : undefined,
     }
 
     res.status(statusCode).json(errorResponse);

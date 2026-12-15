@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { requestContext } from "../lib/logger";
 import { NextFunction, Request, Response } from "express";
 import status from "http-status";
 import { Role, UserStatus } from "../../generated/prisma/enums";
 import { envVars } from "../config/env";
-import AppError from "../errorHelpers/AppError";
+import AppError from "../errors/AppError";
 import { prisma } from "../lib/prisma";
 import { CookieUtils } from "../utils/cookie";
 import { jwtUtils } from "../utils/jwt";
@@ -35,7 +36,7 @@ export const checkAuth = (...authRoles: Role[]) => async (req: Request, res: Res
             throw new AppError(status.UNAUTHORIZED, "Your session has ended. Please log in again.");
         }
 
-        const verifiedToken = jwtUtils.verifyToken(accessToken, envVars.ACCESS_TOKEN_SECRET);
+        const verifiedToken = jwtUtils.verifyToken(accessToken, envVars.ACCESS_TOKEN_PUBLIC_KEY, "ES256");
         if (!verifiedToken.success || !verifiedToken.data) {
             throw new AppError(status.UNAUTHORIZED, "Your login has expired. Please log in again.");
         }
@@ -73,6 +74,9 @@ export const checkAuth = (...authRoles: Role[]) => async (req: Request, res: Res
             role: user.role,
             email: user.email,
         };
+        // Later log lines for this request also carry the user id (never the email).
+        const ctx = requestContext.getStore();
+        if (ctx) ctx.userId = user.id;
 
         next();
     } catch (error: any) {

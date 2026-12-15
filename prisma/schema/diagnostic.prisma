@@ -8,6 +8,9 @@ model DiagnosticTest {
   // e.g. "Fasting 10–12 hours"
   preparation String?
   price       Float
+  // Result fields the lab fills in, with units and normal ranges, e.g.
+  // [{ "name": "Haemoglobin", "unit": "g/dL", "low": 12, "high": 16 }]. Null for tests without values (e.g. X-ray).
+  parameters  Json?
   // Inactive tests stay on old prescriptions but can't be prescribed any more.
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())

@@ -64,6 +64,9 @@ model PrescriptionTest {
   reportUrl         String?
   reportName        String?
   reportReadyAt     DateTime?
+  // Result values entered by the lab: [{ name, value, unit, low, high, note }]. Shown with normal ranges.
+  results           Json?
+  resultsEnteredAt  DateTime?
 
   diagnosticTestId String?
   diagnosticTest   DiagnosticTest? @relation(fields: [diagnosticTestId], references: [id], onDelete: SetNull)

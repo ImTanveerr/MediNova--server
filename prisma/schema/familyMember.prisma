@@ -1,0 +1,30 @@
+// People an account holder books visits for (children, parents, spouse, ...).
+// Their visits, prescriptions and reports stay under the account holder's patient record,
+// labelled with the family member's name.
+model FamilyMember {
+  id           String    @id @default(uuid(7))
+  name         String
+  relation     FamilyRelation
+  dateOfBirth  DateTime? @db.Date
+  gender       Gender?
+  // Removed members stay on their past visits.
+  isDeleted    Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  appointments Appointment[]
+
+  @@index([patientId])
+  @@map("family_members")
+}
+
+enum FamilyRelation {
+  CHILD
+  PARENT
+  SPOUSE
+  SIBLING
+  OTHER
+}
