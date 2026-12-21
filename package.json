@@ -29,7 +29,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "better-auth": "^1.7.30",
-    "cloudinary": "^2.11.0",
+    "cloudinary": "^2.12.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "date-fns": "^4.4.0",
@@ -42,8 +42,8 @@
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "node-cron": "^4.6.0",
-    "nodemailer": "^10.6.6",
-    "pdfkit": "^0.17.2",
+    "nodemailer": "^10.6.7",
+    "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "qs": "^6.17.2",
     "stripe": "^20.4.1",
@@ -68,9 +68,9 @@
     "embedded-postgres": "17.12.0-beta.19",
     "eslint": "^9.39.5",
     "prisma": "^7.10.1",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.75.0",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^4.1.12"
   }
 }
