@@ -51,7 +51,7 @@ app.use(helmet({
 app.post("/webhook", express.raw({ type: "application/json" }), PaymentController.handleStripeWebhookEvent)
 
 app.use(cors({
-    origin : [envVars.FRONTEND_URL, envVars.BETTER_AUTH_URL, "http://localhost:3000", "http://localhost:5000"],
+    origin : [envVars.FRONTEND_URL, envVars.BETTER_AUTH_URL, "http://localhost:3000", "http://localhost:5000", "https://medinova-server.onrender.com"],
     credentials : true,
     methods : ["GET", "POST", "PUT", "DELETE", "PATCH"],
     allowedHeaders : ["Content-Type", "Authorization", "X-Request-Id", "Idempotency-Key"],
